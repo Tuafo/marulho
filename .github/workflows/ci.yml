@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install --index-url https://download.pytorch.org/whl/cpu torch
+          pip install numpy scipy pytest
+          pip install -e . --no-deps
+      - name: Compile check, import check & pytest suite
+        run: |
+          python -c "import py_compile, glob; [py_compile.compile(f, doraise=True) for f in glob.glob('marulho/*.py') + glob.glob('experiments/*.py') + glob.glob('tests/*.py')]"
+          python -c "import experiments._datasets, experiments.bench_continual_byte_matched, experiments.bench_imagenet1k_single_branch, experiments.bench_vision_ablations_and_acil, experiments.bench_imagenet1k_dual_and_4domain, experiments.bench_paper1_reviewer_controls"
+          pytest -v tests/test_marulho.py

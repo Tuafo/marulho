@@ -1,0 +1,428 @@
+{
+  "experiment": "imagenet1k_dual_and_4domain",
+  "provenance": {
+    "status": "archived_pre_split",
+    "note": "Numerical measurements preserved verbatim from pre-refactor Colab runs prior to the marulho v0.1.0 package split; legacy experiment/key labels were normalized to marulho naming and dangling pre-split file paths removed. Re-run experiments/bench_*.py to record git_commit provenance."
+  },
+  "split": "test",
+  "preset": "full",
+  "gpu": "NVIDIA A100-SXM4-40GB",
+  "total_seconds": 7168.16,
+  "reference_baselines": {
+    "prior_a100_ablations": {
+      "source": "archived pre-split benchmark reference",
+      "speech35_1d_unsup": 0.8721,
+      "speech35_2d_wide": 0.8992,
+      "speech35_fused": 0.911,
+      "in1k_5pct_top1": 0.191,
+      "in1k_5pct_top5": 0.374,
+      "in1k_full_single_top1": 0.2662,
+      "in1k_full_single_top5": 0.5006,
+      "split_cifar100_marulho_48mb": 0.5019,
+      "split_cifar100_resnet18_t0_acil_89mb": 0.3391
+    },
+    "public_literature": {
+      "in1k_softhebb_iclr2023": {
+        "top1": 0.273,
+        "notes": "SoftHebb (ICLR 2023) \u2014 unsupervised Hebbian convs + multi-epoch SGD linear readout"
+      },
+      "in1k_alexnet_2012_backprop": {
+        "top1": 0.565,
+        "notes": "AlexNet (NeurIPS 2012, full backprop)"
+      },
+      "in1k_resnet18_torchvision_backprop": {
+        "top1": 0.6976,
+        "top5": 0.8908,
+        "notes": "Torchvision ResNet-18 (90-ep backprop)"
+      },
+      "speech35_edgespike_snn_sota": {
+        "acc": 0.914,
+        "notes": "Published neuromorphic SNN benchmark on Speech Commands-35"
+      },
+      "cross_domain_derpp512": {
+        "cil": 0.6254,
+        "mb": 48.8
+      },
+      "cross_domain_derpp2000": {
+        "cil": 0.7071,
+        "mb": 66.5
+      }
+    }
+  },
+  "pre_set_targets": {
+    "p1_min_speech35_1d_disc": 0.878,
+    "p1_min_speech35_fused": 0.914,
+    "p2_min_cross_domain_marulho_cil": 0.74,
+    "p2_max_cross_domain_marulho_mb": 48.8,
+    "p2_min_cross_domain_gain_over_resnet_acil": 0.15,
+    "p3_min_in1k_5pct_top1": 0.195,
+    "p3_min_in1k_single_top1": 0.274,
+    "p3_min_in1k_dual_top1": 0.295,
+    "p3_min_in1k_dual_top5": 0.53,
+    "p3_max_in1k_zero_leak_gap": 0.05,
+    "max_reload_diff": 0.0001
+  },
+  "part1_speech35_unified_disc": {
+    "acc_1d_disc": 0.8889,
+    "info_1d": {
+      "train_seconds": 41.37,
+      "peak_vram_gb": 8.681,
+      "best_lam": 0.25,
+      "betas": [
+        24.0,
+        24.0,
+        24.0,
+        12.0,
+        24.0
+      ],
+      "stage_mode": "disc_svd"
+    },
+    "acc_2d_disc": 0.8959,
+    "info_2d": {
+      "acc_2v": 0.8959,
+      "acc_tta6": null,
+      "train_seconds": 60.33,
+      "total_seconds": 62.64,
+      "peak_vram_gb": 9.51,
+      "betas": [
+        12.0,
+        12.0,
+        12.0,
+        48.0,
+        24.0,
+        48.0
+      ],
+      "stage_weights": [
+        0.75,
+        1.0,
+        1.25,
+        1.35,
+        1.15,
+        1.1
+      ],
+      "best_lam": 0.05,
+      "stage_mode": "disc_svd"
+    },
+    "acc_fused_65_35": 0.9131,
+    "acc_fused_55_45": 0.9129,
+    "acc_fused": 0.9131
+  },
+  "part2_cross_domain_showdown": {
+    "marulho_progressive_48mb": {
+      "mode": "progressive_procrustes",
+      "compact_memory": true,
+      "aug_views": 4,
+      "primal_dim": 2816,
+      "anchor_size": 256,
+      "width_scale": 0.45,
+      "cil_acc": 0.7501,
+      "til_mean": 0.7428,
+      "til_forgetting": 0.0067,
+      "per_task_cil": {
+        "fashion": 0.8663,
+        "svhn": 0.7467,
+        "cifar10": 0.77,
+        "tiny20": 0.395
+      },
+      "memory_report": {
+        "labeled_replay_samples": 0,
+        "labeled_replay_mb": 0.0,
+        "unlabeled_basis_samples": 0,
+        "unlabeled_basis_mb": 0.0,
+        "unlabeled_anchor_samples": 256,
+        "unlabeled_anchor_mb": 3.0,
+        "random_proj_mb": 0.0,
+        "sufficient_stats_mb": 15.846,
+        "backbone_params_mb": 28.527,
+        "routed_memory_mb": 0.0,
+        "inference_state_mb": 28.527,
+        "total_state_mb": 47.373
+      },
+      "zero_hidden_replay": true,
+      "elapsed_s": 102.8
+    },
+    "marulho_frozen_t0_46mb": {
+      "mode": "frozen_t0",
+      "compact_memory": true,
+      "aug_views": 4,
+      "primal_dim": 4352,
+      "anchor_size": 0,
+      "width_scale": 0.6,
+      "cil_acc": 0.7619,
+      "til_mean": 0.7334,
+      "til_forgetting": 0.0098,
+      "per_task_cil": {
+        "fashion": 0.8703,
+        "svhn": 0.7523,
+        "cifar10": 0.726,
+        "tiny20": 0.511
+      },
+      "memory_report": {
+        "labeled_replay_samples": 0,
+        "labeled_replay_mb": 0.0,
+        "unlabeled_basis_samples": 0,
+        "unlabeled_basis_mb": 0.0,
+        "unlabeled_anchor_samples": 0,
+        "unlabeled_anchor_mb": 0.0,
+        "random_proj_mb": 0.0,
+        "sufficient_stats_mb": 37.13,
+        "backbone_params_mb": 9.134,
+        "routed_memory_mb": 0.0,
+        "inference_state_mb": 9.134,
+        "total_state_mb": 46.265
+      },
+      "zero_hidden_replay": true,
+      "elapsed_s": 77.3
+    },
+    "resnet18_task0_acil_analytic": {
+      "method": "ResNet18_Task0_Backprop_plus_ACIL_Analytic",
+      "primal_dim": 4352,
+      "epochs_task0": 90,
+      "cil_acc": 0.4629,
+      "til_mean": 0.5293,
+      "cil_forgetting": 0.0427,
+      "til_forgetting": 0.0029,
+      "per_task_cil_final": [
+        0.916,
+        0.3865,
+        0.316,
+        0.233
+      ],
+      "memory_report": {
+        "backbone_params_mb": 42.662,
+        "acil_proj_mb": 8.5,
+        "acil_analytic_head_sym_fp32_mb": 36.963,
+        "total_state_mb": 88.125,
+        "replay_samples": 0
+      },
+      "seconds": 146.8
+    },
+    "marulho_prog_minus_resnet_acil_cil": 0.2872,
+    "marulho_frozen_minus_resnet_acil_cil": 0.299,
+    "zero_hidden_replay_verified": true,
+    "zero_agent_imports_verified": true
+  },
+  "part3_imagenet1k_dual_jl_agop": {
+    "mode": "official_ilsvrc_imagenet1k_leakfree_dual_jl_agop",
+    "disjoint_val_verified": true,
+    "n_train_stream_shards": 292,
+    "n_val_lam_shards": 2,
+    "M_landmarks": 24576,
+    "agop_max_landmarks": 6144,
+    "cal_classes_covered": 1000,
+    "val_lam_classes_covered": 979,
+    "branch_46_backbone": {
+      "modality": "vision_2d",
+      "stage_mode": "disc_svd",
+      "disc_frac": 0.8,
+      "n_fit_images": 4096,
+      "n_sup_images": 28000,
+      "v1_stride": 2,
+      "feat_dim": 256,
+      "stages": [
+        {
+          "stage": 1.0,
+          "c_in": 512.0,
+          "q_pca": 16.0,
+          "q_disc": 64.0,
+          "fit_s": 19.99
+        },
+        {
+          "stage": 2.0,
+          "c_in": 896.0,
+          "q_pca": 22.0,
+          "q_disc": 90.0,
+          "fit_s": 20.72
+        },
+        {
+          "stage": 3.0,
+          "c_in": 960.0,
+          "q_pca": 22.0,
+          "q_disc": 90.0,
+          "fit_s": 19.71
+        },
+        {
+          "stage": 4.0,
+          "c_in": 576.0,
+          "q_pca": 22.0,
+          "q_disc": 90.0,
+          "fit_s": 18.69
+        }
+      ],
+      "total_seconds": 99.03
+    },
+    "in1k_5pct_fit": {
+      "n_stream_samples": 64058,
+      "n_landmarks": 24576,
+      "best_lam": 0.005,
+      "val_acc": 0.216,
+      "betas": [
+        4.0,
+        4.0,
+        4.0,
+        4.0,
+        4.0,
+        4.0
+      ],
+      "stage_weights": [
+        0.75,
+        1.0,
+        1.25,
+        1.35,
+        1.15,
+        1.1
+      ],
+      "total_seconds": 228.37,
+      "stream_img_per_sec": 423.0
+    },
+    "in1k_5pct_val": {
+      "n_samples": 50000,
+      "eval_seconds": 119.82,
+      "img_per_sec": 417.3,
+      "top1": 0.2052,
+      "top5": 0.3879
+    },
+    "in1k_5pct_lam_val_gap": 0.0108,
+    "in1k_5pct_peak_vram_gb": 22.265,
+    "branch_46_full_fit": {
+      "n_stream_samples": 1272453,
+      "n_landmarks": 24576,
+      "best_lam": 0.0002,
+      "val_acc": 0.3045,
+      "betas": [
+        4.0,
+        4.0,
+        4.0,
+        4.0,
+        4.0,
+        4.0
+      ],
+      "stage_weights": [
+        0.75,
+        1.0,
+        1.25,
+        1.35,
+        1.15,
+        1.1
+      ],
+      "total_seconds": 2859.19,
+      "stream_img_per_sec": 457.4
+    },
+    "branch_46_full_val": {
+      "n_samples": 50000,
+      "eval_seconds": 118.12,
+      "img_per_sec": 423.3,
+      "top1": 0.2831,
+      "top5": 0.5198
+    },
+    "branch_46_lam_val_gap": 0.0214,
+    "branch_46_peak_vram_gb": 26.026,
+    "branch_35_backbone": {
+      "modality": "vision_2d",
+      "stage_mode": "disc_svd",
+      "disc_frac": 0.8,
+      "n_fit_images": 4096,
+      "n_sup_images": 28000,
+      "v1_stride": 2,
+      "feat_dim": 256,
+      "stages": [
+        {
+          "stage": 1.0,
+          "c_in": 512.0,
+          "q_pca": 16.0,
+          "q_disc": 64.0,
+          "fit_s": 19.82
+        },
+        {
+          "stage": 2.0,
+          "c_in": 896.0,
+          "q_pca": 22.0,
+          "q_disc": 90.0,
+          "fit_s": 20.5
+        },
+        {
+          "stage": 3.0,
+          "c_in": 960.0,
+          "q_pca": 22.0,
+          "q_disc": 90.0,
+          "fit_s": 19.39
+        },
+        {
+          "stage": 4.0,
+          "c_in": 576.0,
+          "q_pca": 22.0,
+          "q_disc": 90.0,
+          "fit_s": 18.28
+        }
+      ],
+      "total_seconds": 97.81
+    },
+    "branch_35_full_fit": {
+      "n_stream_samples": 1272453,
+      "n_landmarks": 24576,
+      "best_lam": 0.0002,
+      "val_acc": 0.299,
+      "betas": [
+        4.0,
+        0.0,
+        4.0,
+        4.0,
+        4.0,
+        4.0
+      ],
+      "stage_weights": [
+        0.75,
+        1.0,
+        1.25,
+        1.35,
+        1.15,
+        1.1
+      ],
+      "total_seconds": 2872.44,
+      "stream_img_per_sec": 455.1
+    },
+    "branch_35_full_val": {
+      "n_samples": 50000,
+      "eval_seconds": 117.2,
+      "img_per_sec": 426.6,
+      "top1": 0.2771,
+      "top5": 0.5122
+    },
+    "branch_35_lam_val_gap": 0.0219,
+    "branch_35_peak_vram_gb": 22.264,
+    "dual_full_val": {
+      "n_samples": 50000,
+      "top1": 0.2855,
+      "top5": 0.5264
+    },
+    "peak_vram_gb": 26.026
+  },
+  "reload_audit": {
+    "speech35_1d_disc": {
+      "max_diff": 0.0
+    },
+    "continual_4domain_prog": {
+      "max_diff": 0.0
+    },
+    "imagenet1k_46_stream": {
+      "max_diff": 0.0
+    }
+  },
+  "max_reload_diff": 0.0,
+  "gates": {
+    "p1_speech35_1d_disc": true,
+    "p1_speech35_fused": false,
+    "p2_cross_domain_marulho_cil": true,
+    "p2_cross_domain_marulho_mb": true,
+    "p2_cross_domain_gain_over_resnet_acil": true,
+    "zero_hidden_replay": true,
+    "zero_agent_imports": true,
+    "reload_parity": true,
+    "p3_in1k_5pct_top1": true,
+    "p3_in1k_single_top1": true,
+    "p3_in1k_dual_top1": false,
+    "p3_in1k_dual_top5": false,
+    "p3_in1k_zero_leak_gap": true
+  },
+  "all_gates_pass": false
+}

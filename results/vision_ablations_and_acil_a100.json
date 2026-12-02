@@ -1,0 +1,828 @@
+{
+  "experiment": "vision_ablations_and_acil",
+  "provenance": {
+    "status": "archived_pre_split",
+    "note": "Numerical measurements preserved verbatim from pre-refactor Colab runs prior to the marulho v0.1.0 package split; legacy experiment/key labels were normalized to marulho naming and dangling pre-split file paths removed. Re-run experiments/bench_*.py to record git_commit provenance."
+  },
+  "split": "test",
+  "preset": "full",
+  "gpu": "NVIDIA A100-SXM4-40GB",
+  "total_seconds": 5704.9,
+  "reference_baselines": {
+    "prior_l4_imagenet1k": {
+      "source": "archived pre-split benchmark reference",
+      "cifar100_single_46_2v_3seed": 0.6306,
+      "cifar100_dual_2v_3seed": 0.644,
+      "cifar100_dual_tta6_3seed": 0.645,
+      "cifar100_triple_s0_tta6": 0.6462,
+      "in20_224_full_tta6": 0.7428,
+      "in20_224_5pct_3seed": 0.5407,
+      "in100_224_full_tta6": 0.5196,
+      "in100_224_5pct": 0.2672,
+      "in1k_5pct_top1_prior_unsplit_lam": 0.176,
+      "in1k_full_top1_prior_unsplit_lam": 0.2492,
+      "in1k_full_top5_prior_unsplit_lam": 0.4765,
+      "speech35_full_fused": 0.912,
+      "split_cifar100_compact_48mb": 0.502,
+      "cross_domain_compact_47mb": 0.7478
+    },
+    "public_literature_and_backprop": {
+      "cifar10_scattering_oyallon_iccv2017": {
+        "acc": 0.828,
+        "notes": "Unsupervised Scattering + linear/MLP, zero backprop"
+      },
+      "cifar10_cntk_myrtle10_shankar_icml2020": {
+        "acc": 0.898,
+        "notes": "Exact O(N^2) convolutional kernel, zero backprop"
+      },
+      "cifar10_resnet18_200ep_backprop": {
+        "acc": 0.95,
+        "notes": "Standard 200-ep cosine+aug ResNet-18 backprop"
+      },
+      "cifar100_scattering_oyallon_iccv2017": {
+        "acc": 0.568,
+        "notes": "Unsupervised Scattering + linear/MLP, zero backprop"
+      },
+      "cifar100_resnet18_45ep_ref": {
+        "acc": 0.7108,
+        "notes": "Matched-budget 45-ep ResNet-18 from prior L4 baseline (soft budget)"
+      },
+      "cifar100_resnet18_200ep_backprop": {
+        "acc": 0.775,
+        "notes": "Properly tuned 200-ep cosine+aug ResNet-18 (~76-78%)"
+      },
+      "in1k_alexnet_2012_backprop": {
+        "top1": 0.565,
+        "notes": "AlexNet (Krizhevsky et al. 2012, backprop)"
+      },
+      "in1k_resnet18_torchvision_backprop": {
+        "top1": 0.6976,
+        "top5": 0.8908,
+        "notes": "Torchvision ResNet-18 IMAGENET1K_V1 (90-ep backprop)"
+      },
+      "continual_closed_form_literature": {
+        "notes": "Closed-form analytic & first-task-adaptation CL comparators: ACIL (Zhuang et al., NeurIPS 2022), GKEAL (Zhuang et al., CVPR 2023), RanPAC (McDonnell et al., NeurIPS 2023), FeTrIL (Petit et al., WACV 2023), FeCAM (Goswami et al., NeurIPS 2023). Note protocol difference: ACIL/GKEAL typically use a 50-class base phase (B50), and RanPAC/FeTrIL/FeCAM use ImageNet-pretrained ViT/ResNet backbones; Part 5B runs a direct live from-scratch 10-class B10 Task-0-Only ResNet-18 + ACIL comparator at the exact same p=4,352 expansion.",
+        "derpp512_split_cifar100": 0.2187,
+        "derpp2000_split_cifar100": 0.3738
+      }
+    }
+  },
+  "pre_set_targets": {
+    "p1_min_cifar100_single_2v": 0.64,
+    "p1_min_cifar100_dual_3seed": 0.655,
+    "p1_min_cifar100_dual_tta6_3seed": 0.657,
+    "p2_min_cifar10_dual_tta6": 0.88,
+    "p3_min_in20_224_full": 0.748,
+    "p3_min_in100_224_full": 0.53,
+    "p4_min_in1k_5pct_top1": 0.19,
+    "p4_min_in1k_full_top1": 0.275,
+    "p4_min_in1k_full_top5": 0.51,
+    "p4_max_in1k_lam_val_gap": 0.05,
+    "p5_min_speech35_full_fused": 0.914,
+    "p5_min_split_cifar100_marulho_acc": 0.495,
+    "p5_max_split_cifar100_marulho_mb": 49.0,
+    "max_reload_diff": 0.0001
+  },
+  "part1_cifar100_ablation_and_frontier": {
+    "ablation_seed0": {
+      "1_unsup_5stage_zca": {
+        "acc_2v": 0.61,
+        "acc_tta6": null,
+        "train_seconds": 81.1,
+        "total_seconds": 86.1,
+        "peak_vram_gb": 10.961,
+        "betas": [
+          48.0,
+          24.0,
+          12.0,
+          48.0,
+          48.0
+        ],
+        "stage_weights": [
+          1.0,
+          1.0,
+          0.95,
+          0.9,
+          0.35
+        ],
+        "best_lam": 0.05,
+        "stage_mode": "zca_smeans"
+      },
+      "2_unsup_plus_richpyr_covstage_softzca_g045": {
+        "acc_2v": 0.6183,
+        "acc_tta6": null,
+        "train_seconds": 67.99,
+        "total_seconds": 73.76,
+        "peak_vram_gb": 11.616,
+        "betas": [
+          24.0,
+          12.0,
+          12.0,
+          48.0,
+          48.0,
+          12.0
+        ],
+        "stage_weights": [
+          0.75,
+          1.0,
+          1.25,
+          1.35,
+          1.15,
+          1.1
+        ],
+        "best_lam": 0.25,
+        "stage_mode": "zca_smeans"
+      },
+      "3_plus_hybrid_disc_w11": {
+        "acc_2v": 0.632,
+        "acc_tta6": null,
+        "train_seconds": 80.03,
+        "total_seconds": 85.77,
+        "peak_vram_gb": 11.579,
+        "betas": [
+          24.0,
+          48.0,
+          24.0,
+          48.0,
+          24.0,
+          24.0
+        ],
+        "stage_weights": [
+          0.75,
+          1.0,
+          1.25,
+          1.35,
+          1.15,
+          1.1
+        ],
+        "best_lam": 0.25,
+        "stage_mode": "disc_svd"
+      },
+      "4_wide_disc_autosw_unclipped_s0": {
+        "acc_2v": 0.6318,
+        "acc_tta6": 0.6357,
+        "train_seconds": 89.09,
+        "total_seconds": 114.28,
+        "peak_vram_gb": 11.923,
+        "betas": [
+          24.0,
+          12.0,
+          12.0,
+          24.0,
+          48.0,
+          12.0
+        ],
+        "stage_weights": [
+          0.75,
+          1.0,
+          1.25,
+          1.35,
+          1.15,
+          1.1
+        ],
+        "best_lam": 0.25,
+        "stage_mode": "disc_svd"
+      },
+      "5_dual_s0_tta6": {
+        "acc_2v": 0.6427,
+        "acc_tta6": 0.643
+      },
+      "6_triple_s0_tta6": {
+        "acc_2v": 0.6486,
+        "acc_tta6": 0.6483
+      }
+    },
+    "single_46_2v": {
+      "mean": 0.6302,
+      "std": 0.004,
+      "runs": [
+        0.6318,
+        0.6256,
+        0.6332
+      ]
+    },
+    "single_46_tta6": {
+      "mean": 0.6319,
+      "std": 0.0047,
+      "runs": [
+        0.6357,
+        0.6266,
+        0.6334
+      ]
+    },
+    "dual_2v": {
+      "mean": 0.6424,
+      "std": 0.0034,
+      "runs": [
+        0.6427,
+        0.6389,
+        0.6457
+      ]
+    },
+    "dual_tta6": {
+      "mean": 0.6426,
+      "std": 0.0037,
+      "runs": [
+        0.643,
+        0.6388,
+        0.6461
+      ]
+    },
+    "triple_seed0": {
+      "branch_57": {
+        "acc_2v": 0.6302,
+        "acc_tta6": 0.6334,
+        "train_seconds": 85.67,
+        "total_seconds": 110.46,
+        "peak_vram_gb": 11.923,
+        "betas": [
+          12.0,
+          12.0,
+          12.0,
+          24.0,
+          12.0,
+          12.0
+        ],
+        "stage_weights": [
+          0.75,
+          1.0,
+          1.25,
+          1.35,
+          1.15,
+          1.1
+        ],
+        "best_lam": 0.25,
+        "stage_mode": "disc_svd"
+      },
+      "triple_2v": 0.6486,
+      "triple_tta6": 0.6483
+    },
+    "seeds": [
+      {
+        "seed": 0,
+        "branch_46": {
+          "acc_2v": 0.6318,
+          "acc_tta6": 0.6357,
+          "train_seconds": 89.09,
+          "total_seconds": 114.28,
+          "peak_vram_gb": 11.923,
+          "betas": [
+            24.0,
+            12.0,
+            12.0,
+            24.0,
+            48.0,
+            12.0
+          ],
+          "stage_weights": [
+            0.75,
+            1.0,
+            1.25,
+            1.35,
+            1.15,
+            1.1
+          ],
+          "best_lam": 0.25,
+          "stage_mode": "disc_svd"
+        },
+        "branch_35": {
+          "acc_2v": 0.6304,
+          "acc_tta6": 0.6347,
+          "train_seconds": 85.24,
+          "total_seconds": 109.95,
+          "peak_vram_gb": 11.922,
+          "betas": [
+            12.0,
+            12.0,
+            24.0,
+            24.0,
+            24.0,
+            12.0
+          ],
+          "stage_weights": [
+            0.75,
+            1.0,
+            1.25,
+            1.35,
+            1.15,
+            1.1
+          ],
+          "best_lam": 0.25,
+          "stage_mode": "disc_svd"
+        },
+        "dual_2v": 0.6427,
+        "dual_tta6": 0.643
+      },
+      {
+        "seed": 1,
+        "branch_46": {
+          "acc_2v": 0.6256,
+          "acc_tta6": 0.6266,
+          "train_seconds": 86.32,
+          "total_seconds": 111.42,
+          "peak_vram_gb": 11.923,
+          "betas": [
+            12.0,
+            12.0,
+            12.0,
+            12.0,
+            48.0,
+            48.0
+          ],
+          "stage_weights": [
+            0.75,
+            1.0,
+            1.25,
+            1.35,
+            1.15,
+            1.1
+          ],
+          "best_lam": 0.25,
+          "stage_mode": "disc_svd"
+        },
+        "branch_35": {
+          "acc_2v": 0.6253,
+          "acc_tta6": 0.6293,
+          "train_seconds": 85.61,
+          "total_seconds": 110.32,
+          "peak_vram_gb": 11.922,
+          "betas": [
+            12.0,
+            12.0,
+            12.0,
+            12.0,
+            24.0,
+            48.0
+          ],
+          "stage_weights": [
+            0.75,
+            1.0,
+            1.25,
+            1.35,
+            1.15,
+            1.1
+          ],
+          "best_lam": 0.25,
+          "stage_mode": "disc_svd"
+        },
+        "dual_2v": 0.6389,
+        "dual_tta6": 0.6388
+      },
+      {
+        "seed": 2,
+        "branch_46": {
+          "acc_2v": 0.6332,
+          "acc_tta6": 0.6334,
+          "train_seconds": 86.45,
+          "total_seconds": 111.57,
+          "peak_vram_gb": 11.923,
+          "betas": [
+            12.0,
+            12.0,
+            12.0,
+            12.0,
+            24.0,
+            12.0
+          ],
+          "stage_weights": [
+            0.75,
+            1.0,
+            1.25,
+            1.35,
+            1.15,
+            1.1
+          ],
+          "best_lam": 0.25,
+          "stage_mode": "disc_svd"
+        },
+        "branch_35": {
+          "acc_2v": 0.633,
+          "acc_tta6": 0.6368,
+          "train_seconds": 85.5,
+          "total_seconds": 110.2,
+          "peak_vram_gb": 11.922,
+          "betas": [
+            24.0,
+            12.0,
+            12.0,
+            24.0,
+            48.0,
+            12.0
+          ],
+          "stage_weights": [
+            0.75,
+            1.0,
+            1.25,
+            1.35,
+            1.15,
+            1.1
+          ],
+          "best_lam": 0.25,
+          "stage_mode": "disc_svd"
+        },
+        "dual_2v": 0.6457,
+        "dual_tta6": 0.6461
+      }
+    ]
+  },
+  "part2_cifar10_kernel_benchmark": {
+    "n_train": 50000,
+    "n_eval": 10000,
+    "branch_46": {
+      "acc_2v": 0.832,
+      "acc_tta6": 0.8364,
+      "train_seconds": 86.12,
+      "total_seconds": 111.22,
+      "peak_vram_gb": 11.885,
+      "betas": [
+        4.0,
+        4.0,
+        4.0,
+        4.0,
+        12.0,
+        12.0
+      ],
+      "stage_weights": [
+        0.75,
+        1.0,
+        1.25,
+        1.35,
+        1.15,
+        1.1
+      ],
+      "best_lam": 0.25,
+      "stage_mode": "disc_svd"
+    },
+    "branch_35": {
+      "acc_2v": 0.8271,
+      "acc_tta6": 0.8321,
+      "train_seconds": 84.83,
+      "total_seconds": 109.49,
+      "peak_vram_gb": 11.886,
+      "betas": [
+        4.0,
+        4.0,
+        4.0,
+        4.0,
+        24.0,
+        12.0
+      ],
+      "stage_weights": [
+        0.75,
+        1.0,
+        1.25,
+        1.35,
+        1.15,
+        1.1
+      ],
+      "best_lam": 0.25,
+      "stage_mode": "disc_svd"
+    },
+    "dual_2v": 0.8373,
+    "dual_tta6": 0.8408
+  },
+  "part3_imagenet20_and_100": {
+    "in20_full": {
+      "acc_2v": 0.7422,
+      "acc_tta6": 0.7452,
+      "train_seconds": 111.93,
+      "total_seconds": 166.42,
+      "peak_vram_gb": 10.637,
+      "betas": [
+        4.0,
+        12.0,
+        4.0,
+        24.0,
+        4.0,
+        48.0
+      ],
+      "stage_weights": [
+        0.75,
+        1.0,
+        1.25,
+        1.35,
+        1.15,
+        1.1
+      ],
+      "best_lam": 0.25,
+      "stage_mode": "disc_svd"
+    },
+    "in20_5pct": {
+      "mean": 0.5467,
+      "std": 0.0073,
+      "runs": [
+        0.5547,
+        0.5449,
+        0.5405
+      ]
+    },
+    "in100_full": {
+      "acc_2v": 0.515,
+      "acc_tta6": 0.52,
+      "train_seconds": 138.96,
+      "total_seconds": 173.7,
+      "peak_vram_gb": 10.678,
+      "betas": [
+        24.0,
+        12.0,
+        12.0,
+        24.0,
+        48.0,
+        48.0
+      ],
+      "stage_weights": [
+        0.75,
+        1.0,
+        1.25,
+        1.35,
+        1.15,
+        1.1
+      ],
+      "best_lam": 0.25,
+      "stage_mode": "disc_svd"
+    },
+    "in100_5pct": {
+      "acc_2v": 0.2582,
+      "acc_tta6": null,
+      "train_seconds": 22.87,
+      "total_seconds": 30.23,
+      "peak_vram_gb": 1.659,
+      "betas": [
+        0.0,
+        0.0,
+        0.0,
+        48.0,
+        12.0,
+        0.0
+      ],
+      "stage_weights": [
+        0.75,
+        1.0,
+        1.25,
+        1.35,
+        1.15,
+        1.1
+      ],
+      "best_lam": 4.0,
+      "stage_mode": "disc_svd"
+    },
+    "max_224_peak_vram_gb": 10.678
+  },
+  "part4_imagenet1k_leakfree": {
+    "mode": "official_ilsvrc_imagenet1k_leakfree_parquet_stream",
+    "disjoint_val_verified": true,
+    "n_train_stream_shards": 292,
+    "n_val_lam_shards": 2,
+    "cal_classes_covered": 1000,
+    "val_lam_classes_covered": 979,
+    "backbone_fit": {
+      "modality": "vision_2d",
+      "stage_mode": "disc_svd",
+      "disc_frac": 0.8,
+      "n_fit_images": 4096,
+      "n_sup_images": 24000,
+      "v1_stride": 2,
+      "feat_dim": 256,
+      "stages": [
+        {
+          "stage": 1.0,
+          "c_in": 512.0,
+          "q_pca": 16.0,
+          "q_disc": 64.0,
+          "fit_s": 18.14
+        },
+        {
+          "stage": 2.0,
+          "c_in": 896.0,
+          "q_pca": 22.0,
+          "q_disc": 90.0,
+          "fit_s": 18.61
+        },
+        {
+          "stage": 3.0,
+          "c_in": 960.0,
+          "q_pca": 22.0,
+          "q_disc": 90.0,
+          "fit_s": 17.72
+        },
+        {
+          "stage": 4.0,
+          "c_in": 576.0,
+          "q_pca": 22.0,
+          "q_disc": 90.0,
+          "fit_s": 16.48
+        }
+      ],
+      "total_seconds": 91.33
+    },
+    "in1k_5pct_fit": {
+      "n_stream_samples": 64058,
+      "n_landmarks": 16384,
+      "best_lam": 0.005,
+      "val_acc": 0.19925,
+      "betas": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        4.0,
+        4.0
+      ],
+      "stage_weights": [
+        0.75,
+        1.0,
+        1.25,
+        1.35,
+        1.15,
+        1.1
+      ],
+      "total_seconds": 198.2,
+      "stream_img_per_sec": 429.9
+    },
+    "in1k_5pct_val": {
+      "n_samples": 50000,
+      "eval_seconds": 116.86,
+      "img_per_sec": 427.9,
+      "top1": 0.191,
+      "top5": 0.374
+    },
+    "in1k_5pct_lam_val_gap": 0.0083,
+    "in1k_5pct_peak_vram_gb": 10.912,
+    "in1k_full_fit": {
+      "n_stream_samples": 1272453,
+      "n_landmarks": 16384,
+      "best_lam": 0.005,
+      "val_acc": 0.285,
+      "betas": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        4.0,
+        4.0
+      ],
+      "stage_weights": [
+        0.75,
+        1.0,
+        1.25,
+        1.35,
+        1.15,
+        1.1
+      ],
+      "total_seconds": 2842.93,
+      "stream_img_per_sec": 455.5
+    },
+    "in1k_full_val": {
+      "n_samples": 50000,
+      "eval_seconds": 117.24,
+      "img_per_sec": 426.5,
+      "top1": 0.2662,
+      "top5": 0.5006
+    },
+    "in1k_full_lam_val_gap": 0.0188,
+    "in1k_full_peak_vram_gb": 13.451,
+    "peak_vram_gb": 13.451
+  },
+  "part5_speech35_and_continual_showdown": {
+    "speech35_full": {
+      "acc_1d": 0.8721,
+      "acc_2d_wide": 0.8992,
+      "acc_fused": 0.911,
+      "info_2d": {
+        "acc_2v": 0.8992,
+        "acc_tta6": null,
+        "train_seconds": 54.62,
+        "total_seconds": 56.96,
+        "peak_vram_gb": 5.689,
+        "betas": [
+          12.0,
+          12.0,
+          12.0,
+          48.0,
+          12.0,
+          12.0
+        ],
+        "stage_weights": [
+          0.75,
+          1.0,
+          1.25,
+          1.35,
+          1.15,
+          1.1
+        ],
+        "best_lam": 0.05,
+        "stage_mode": "disc_svd"
+      }
+    },
+    "continual_split_cifar100_showdown": {
+      "marulho_continual_machine_48mb": {
+        "mode": "frozen_t0",
+        "compact_memory": true,
+        "aug_views": 4,
+        "primal_dim": 4352,
+        "anchor_size": 0,
+        "width_scale": 0.6,
+        "cil_acc": 0.5019,
+        "til_mean": 0.7886,
+        "til_forgetting": 0.0116,
+        "per_task_cil": {
+          "c100_t0": 0.483,
+          "c100_t1": 0.425,
+          "c100_t2": 0.595,
+          "c100_t3": 0.48,
+          "c100_t4": 0.504,
+          "c100_t5": 0.52,
+          "c100_t6": 0.553,
+          "c100_t7": 0.466,
+          "c100_t8": 0.543,
+          "c100_t9": 0.45
+        },
+        "memory_report": {
+          "labeled_replay_samples": 0,
+          "labeled_replay_mb": 0.0,
+          "unlabeled_basis_samples": 0,
+          "unlabeled_basis_mb": 0.0,
+          "unlabeled_anchor_samples": 0,
+          "unlabeled_anchor_mb": 0.0,
+          "random_proj_mb": 0.0,
+          "sufficient_stats_mb": 38.034,
+          "backbone_params_mb": 9.964,
+          "routed_memory_mb": 0.0,
+          "inference_state_mb": 9.964,
+          "total_state_mb": 47.998
+        },
+        "zero_hidden_replay": true,
+        "elapsed_s": 119.4
+      },
+      "resnet18_task0_acil_analytic": {
+        "method": "ResNet18_Task0_Backprop_plus_ACIL_Analytic",
+        "primal_dim": 4352,
+        "epochs_task0": 90,
+        "cil_acc": 0.3391,
+        "til_mean": 0.6905,
+        "cil_forgetting": 0.1112,
+        "til_forgetting": 0.0094,
+        "per_task_cil_final": [
+          0.628,
+          0.231,
+          0.335,
+          0.265,
+          0.315,
+          0.324,
+          0.344,
+          0.316,
+          0.337,
+          0.296
+        ],
+        "memory_report": {
+          "backbone_params_mb": 42.662,
+          "acil_proj_mb": 8.5,
+          "acil_analytic_head_sym_fp32_mb": 37.793,
+          "total_state_mb": 88.956,
+          "replay_samples": 0
+        },
+        "seconds": 86.42
+      },
+      "marulho_minus_resnet18_acil_cil": 0.1628
+    },
+    "zero_hidden_replay_verified": true,
+    "zero_agent_imports_verified": true
+  },
+  "reload_audit": {
+    "cifar100_wide": {
+      "max_diff": 0.0
+    },
+    "imagenet100_224_wide": {
+      "max_diff": 0.0
+    },
+    "imagenet1k_stream_wide": {
+      "max_diff": 0.0
+    },
+    "speech35_2d_wide": {
+      "max_diff": 0.0
+    },
+    "continual_split_cifar100": {
+      "max_diff": 0.0
+    }
+  },
+  "max_reload_diff": 0.0,
+  "gates": {
+    "p1_cifar100_single_2v": false,
+    "p1_cifar100_dual_3seed": false,
+    "p1_cifar100_dual_tta6_3seed": false,
+    "p2_cifar10_dual_tta6": false,
+    "p3_in20_224_full": false,
+    "p3_in100_224_full": false,
+    "p5_speech35_full_fused": false,
+    "p5_split_cifar100_marulho_acc": true,
+    "p5_split_cifar100_marulho_mb": true,
+    "zero_hidden_replay": true,
+    "zero_agent_imports": true,
+    "reload_parity": true,
+    "p4_in1k_5pct_top1": true,
+    "p4_in1k_full_top1": false,
+    "p4_in1k_full_top5": false,
+    "p4_in1k_zero_leak_gap": true
+  },
+  "all_gates_pass": false
+}
