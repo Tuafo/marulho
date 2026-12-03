@@ -5,9 +5,10 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "marulho"
 version = "0.1.0"
-description = "Marulho: Scalable zero-backpropagation closed-form spectral operator learning for vision, audio, and zero-replay continual learning."
+description = "Marulho: Zero-backpropagation closed-form spectral operator learning for vision, audio, and analytic continual learning."
+authors = [{ name = "Thiago Maceno Rocha Goulart" }]
 readme = "README.md"
-license = { text = "MIT" }
+license = { text = "Apache-2.0" }
 requires-python = ">=3.11"
 dependencies = [
     "numpy>=1.26,<3.0",

@@ -280,4 +280,4 @@ DESIGN.md                # Mathematical design, precision notes, and supervision
 
 ## License
 
-MIT License — see [LICENSE](LICENSE).
+Apache License 2.0 — see [LICENSE](LICENSE). Copyright 2026 Thiago Maceno Rocha Goulart.
