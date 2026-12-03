@@ -358,7 +358,7 @@ def run_part3_imagenet1k_dual_jl_agop(
             targets_ref = ev["targets"]
             if bi == 0:
                 with tempfile.TemporaryDirectory() as td:
-                    p = os.path.join(td, "in1k_w13_smoke.pt")
+                    p = os.path.join(td, "in1k_dual_smoke.pt")
                     bb.save(p)
                     bb2 = MarulhoMachine.load(p, device=device)
                     diff_in1k = float((bb.predict_logits(X_ev[:64], n_views=2, batch_size=32).cpu() - bb2.predict_logits(X_ev[:64], n_views=2, batch_size=32).cpu()).abs().max().item())
@@ -607,6 +607,7 @@ def main() -> None:
     partial_path = os.path.join(os.path.dirname(os.path.abspath(out_path)), "partial_" + os.path.basename(out_path))
     partial: dict[str, Any] = {
         "experiment": "imagenet1k_dual_and_4domain",
+        "provenance": provenance(),
         "split": args.split,
         "preset": args.preset,
         "gpu": gpu_name,
@@ -657,6 +658,7 @@ def main() -> None:
 
     out = {
         "experiment": "imagenet1k_dual_and_4domain",
+        "provenance": provenance(),
         "split": args.split,
         "preset": args.preset,
         "gpu": gpu_name,

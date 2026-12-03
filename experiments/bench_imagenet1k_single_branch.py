@@ -1032,6 +1032,7 @@ def main() -> None:
 
     report = {
         "experiment": "imagenet1k_single_branch",
+        "provenance": provenance(),
         "split": args.split,
         "preset": args.preset,
         "gpu": gpu_name,

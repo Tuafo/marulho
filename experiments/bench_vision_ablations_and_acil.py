@@ -1235,6 +1235,7 @@ def main() -> None:
 
     out = {
         "experiment": "vision_ablations_and_acil",
+        "provenance": provenance(),
         "split": args.split,
         "preset": args.preset,
         "gpu": gpu_name,

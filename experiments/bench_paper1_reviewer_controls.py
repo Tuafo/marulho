@@ -56,6 +56,7 @@ from marulho import (
     MarulhoMultiKernelHead,
     fused_row_l2_normalize,
     make_aug_view_2d,
+    provenance,
 )
 from marulho.agop import _stratified_val_split
 from marulho.stems import opponent_color_pyramid
@@ -975,6 +976,8 @@ def main() -> None:
 
     _reset_vram(dev)
     res = {
+        "experiment": "paper1_reviewer_controls",
+        "provenance": provenance(),
         "preset": args.preset,
         "device": dev,
         "gpu_name": torch.cuda.get_device_name(0) if dev == "cuda" else "cpu",
