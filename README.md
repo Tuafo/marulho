@@ -175,7 +175,7 @@ Single-pass $O(N \cdot M)$ streaming over `1,272,453` training images (`292` Par
 
 #### 3A. Split-CIFAR-100 Base-Task Size Sweep (`B10`, `B25`, `B50`, Matched `aug_views=4`, `0` Labeled Replay)
 
-Source logs: [`paper1_reviewer_controls_a100.json`](results/paper1_reviewer_controls_a100.json) (all `B25`/`B50`/SimCLR runs with matched `aug_views=4`), [`vision_ablations_and_acil_a100.json`](results/vision_ablations_and_acil_a100.json) (`B10` Supervised `ResNet-18 + ACIL`). Published `B50` references for context: `FeTrIL` ResNet-18 `~58.2%` last CIL, `ACIL` ResNet-32 (`p=8,192`) `~63.4%` last CIL.
+Source logs: [`paper1_reviewer_controls_a100.json`](results/paper1_reviewer_controls_a100.json) (all `B25`/`B50`/SimCLR runs with matched `aug_views=4`), [`vision_ablations_and_acil_a100.json`](results/vision_ablations_and_acil_a100.json) (`B10` archived 2-view Supervised `ResNet-18 + ACIL`).
 
 | Setting | Method | Backprop | Total State | Total CIL (%) | Base `T0` (%) | Mean New Tasks (%) | TIL (%) | TIL Forg |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |

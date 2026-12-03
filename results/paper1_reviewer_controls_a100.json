@@ -1,11 +1,10 @@
 {
   "experiment": "paper1_reviewer_controls",
   "provenance": {
-    "status": "marulho_v0.1.0",
+    "status": "marulho_v0.1.0_posthoc_metadata",
     "marulho_version": "0.1.0",
-    "run_date_utc": "2026-12-03",
     "script": "experiments/bench_paper1_reviewer_controls.py",
-    "note": "Executed directly on the marulho v0.1.0 tree on Colab NVIDIA A100-SXM4-40GB."
+    "note": "Executed on the marulho v0.1.0 tree on Colab NVIDIA A100-SXM4-40GB prior to automatic git_commit logging; metadata block attached post-hoc."
   },
   "preset": "full",
   "device": "cuda",
