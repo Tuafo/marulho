@@ -28,6 +28,7 @@ def provenance() -> dict[str, object]:
     repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     git_commit = None
     git_dirty = None
+    git_status_short: list[str] | None = None
     try:
         git_commit = (
             subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo_root, stderr=subprocess.DEVNULL)
@@ -40,12 +41,14 @@ def provenance() -> dict[str, object]:
             .strip()
         )
         git_dirty = bool(status)
+        git_status_short = status.splitlines()[:20] if status else []
     except Exception:
         pass
     return {
         "marulho_version": __version__,
         "git_commit": git_commit,
         "git_dirty": git_dirty,
+        "git_status_short": git_status_short,
         "python_version": platform.python_version(),
         "torch_version": torch.__version__,
         "cuda_version": torch.version.cuda,

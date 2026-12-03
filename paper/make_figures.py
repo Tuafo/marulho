@@ -207,7 +207,7 @@ def make_fig3_continual_crossover(p1: dict, v_abl: dict) -> None:
         rv_dy = 2.4 if bx == 50 else (3.3 if bx == 10 else -4.3)
         ax.text(bx, rv + rv_dy, f"{rv:.1f}%", color=C_ORANGE, ha="center", fontsize=8.8, fontweight="bold")
     ax.set_xticks(bases)
-    ax.set_xticklabels(["B10\n(5K T0 imgs)", "B25\n(12.5K T0 imgs)", "B50\n(25K T0 imgs)"])
+    ax.set_xticklabels(["B10\n(2.5K fit / 5K T0)", "B25\n(4K fit / 12.5K T0)", "B50\n(5K fit / 25K T0)"])
     ax.set_xlim(6, 54)
     ax.set_ylim(28, 72)
     ax.set_ylabel("Final 100-Class CIL Accuracy (%)")
@@ -282,7 +282,7 @@ def make_fig4_multidomain_scale(in1k: dict) -> None:
         p1["acc_2d_disc"] * 100,
         p1["acc_fused_65_35"] * 100,
         94.93,
-        97.4,
+        97.21,
     ]
     sp_cols = [C_TEAL, C_BLUE, C_DARK, C_AMBER, C_ORANGE]
     x = np.arange(len(sp_labels))
