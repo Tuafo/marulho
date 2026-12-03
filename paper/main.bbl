@@ -1,0 +1,185 @@
+\begin{thebibliography}{26}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[Bruna and Mallat(2013)]{bruna2013invariant}
+Joan Bruna and St{\'e}phane Mallat.
+\newblock Invariant scattering convolution networks.
+\newblock \emph{IEEE Transactions on Pattern Analysis and Machine
+  Intelligence}, 35\penalty0 (8):\penalty0 1872--1886, 2013.
+
+\bibitem[Chan et~al.(2015)Chan, Jia, Gao, Lu, Zeng, and Ma]{chan2015pcanet}
+Tsung-Han Chan, Kui Jia, Shenghua Gao, Jiwen Lu, Zinan Zeng, and Yi~Ma.
+\newblock {PCANet}: A simple deep learning baseline for image classification?
+\newblock \emph{IEEE Transactions on Image Processing}, 24\penalty0
+  (12):\penalty0 5017--5032, 2015.
+
+\bibitem[Cho and Saul(2009)]{cho2009kernel}
+Youngmin Cho and Lawrence~K. Saul.
+\newblock Kernel methods for deep learning.
+\newblock In \emph{Advances in Neural Information Processing Systems
+  (NeurIPS)}, volume~22, 2009.
+
+\bibitem[Coates and Ng(2011)]{coates2011selecting}
+Adam Coates and Andrew~Y. Ng.
+\newblock Selecting receptive fields in deep networks.
+\newblock In \emph{Advances in Neural Information Processing Systems
+  (NeurIPS)}, volume~24, 2011.
+
+\bibitem[Coates et~al.(2011)Coates, Ng, and Lee]{coates2011analysis}
+Adam Coates, Andrew Ng, and Honglak Lee.
+\newblock An analysis of single-layer networks in unsupervised feature
+  learning.
+\newblock In \emph{Proceedings of the 14th International Conference on
+  Artificial Intelligence and Statistics (AISTATS)}, pages 215--223, 2011.
+
+\bibitem[DeVries and Taylor(2017)]{devries2017improved}
+Terrance DeVries and Graham~W. Taylor.
+\newblock Improved regularization of convolutional neural networks with cutout.
+\newblock \emph{arXiv preprint arXiv:1708.04552}, 2017.
+
+\bibitem[Halko et~al.(2011)Halko, Martinsson, and Tropp]{halko2011finding}
+Nathan Halko, Per-Gunnar Martinsson, and Joel~A. Tropp.
+\newblock Finding structure with randomness: Probabilistic algorithms for
+  constructing approximate matrix decompositions.
+\newblock \emph{SIAM Review}, 53\penalty0 (2):\penalty0 217--288, 2011.
+
+\bibitem[He et~al.(2016)He, Zhang, Ren, and Sun]{he2016deep}
+Kaiming He, Xiangyu Zhang, Shaoqing Ren, and Jian Sun.
+\newblock Deep residual learning for image recognition.
+\newblock In \emph{Proceedings of the IEEE Conference on Computer Vision and
+  Pattern Recognition (CVPR)}, pages 770--778, 2016.
+
+\bibitem[Hinton(2022)]{hinton2022forward}
+Geoffrey Hinton.
+\newblock The forward-forward algorithm: Some preliminary investigations.
+\newblock \emph{arXiv preprint arXiv:2212.13345}, 2022.
+
+\bibitem[Journ{\'e} et~al.(2023)Journ{\'e}, Rodriguez, Guo, and
+  Moraitis]{journe2023hebbian}
+Adrien Journ{\'e}, Hector~Garcia Rodriguez, Qinghai Guo, and Timoleon Moraitis.
+\newblock Hebbian deep learning without feedback.
+\newblock In \emph{International Conference on Learning Representations
+  (ICLR)}, 2023.
+
+\bibitem[Krizhevsky et~al.(2012)Krizhevsky, Sutskever, and
+  Hinton]{krizhevsky2012imagenet}
+Alex Krizhevsky, Ilya Sutskever, and Geoffrey~E. Hinton.
+\newblock Imagenet classification with deep convolutional neural networks.
+\newblock In \emph{Advances in Neural Information Processing Systems
+  (NeurIPS)}, volume~25, 2012.
+
+\bibitem[Mairal(2016)]{mairal2016end}
+Julien Mairal.
+\newblock End-to-end kernel learning with supervised convolutional kernel
+  networks.
+\newblock In \emph{Advances in Neural Information Processing Systems
+  (NeurIPS)}, volume~29, 2016.
+
+\bibitem[Mairal et~al.(2014)Mairal, Koniusz, Harchaoui, and
+  Schmid]{mairal2014convolutional}
+Julien Mairal, Piotr Koniusz, Zaid Harchaoui, and Cordelia Schmid.
+\newblock Convolutional kernel networks.
+\newblock In \emph{Advances in Neural Information Processing Systems
+  (NeurIPS)}, volume~27, 2014.
+
+\bibitem[Majumdar and Ginsburg(2020)]{majumdar2020matchboxnet}
+Somshubra Majumdar and Boris Ginsburg.
+\newblock {MatchboxNet}: 1d time-channel separable convolutional neural network
+  architecture for speech commands recognition.
+\newblock In \emph{Interspeech}, pages 3356--3360, 2020.
+
+\bibitem[McDonnell et~al.(2023)McDonnell, Gong, Parvaneh, Abbasnejad, and
+  van~den Hengel]{mcdonnell2023ranpac}
+Mark~D. McDonnell, Dong Gong, Amin Parvaneh, Ehsan Abbasnejad, and Anton
+  van~den Hengel.
+\newblock {RanPAC}: Random projections and pre-trained models for continual
+  learning.
+\newblock In \emph{Advances in Neural Information Processing Systems
+  (NeurIPS)}, volume~36, 2023.
+
+\bibitem[Oyallon and Mallat(2015)]{oyallon2015deep}
+Edouard Oyallon and St{\'e}phane Mallat.
+\newblock Deep roto-translation scattering for object classification.
+\newblock In \emph{Proceedings of the IEEE Conference on Computer Vision and
+  Pattern Recognition (CVPR)}, pages 2865--2873, 2015.
+
+\bibitem[Oyallon et~al.(2017)Oyallon, Belilovsky, and
+  Zagoruyko]{oyallon2017scaling}
+Edouard Oyallon, Eugene Belilovsky, and Sergey Zagoruyko.
+\newblock Scaling the scattering transform: Deep hybrid networks.
+\newblock In \emph{Proceedings of the IEEE International Conference on Computer
+  Vision (ICCV)}, pages 5618--5627, 2017.
+
+\bibitem[Petit et~al.(2023)Petit, Popescu, Schindler, Picard, and
+  Delezoide]{petit2023fetril}
+Gr{\'e}goire Petit, Adrian Popescu, Hugo Schindler, David Picard, and Bertrand
+  Delezoide.
+\newblock {FeTrIL}: Feature translation for exemplar-free class-incremental
+  learning.
+\newblock In \emph{Proceedings of the IEEE/CVF Winter Conference on
+  Applications of Computer Vision (WACV)}, pages 3911--3920, 2023.
+
+\bibitem[Radhakrishnan et~al.(2024)Radhakrishnan, Beaglehole, Pandit, and
+  Belkin]{radhakrishnan2024mechanism}
+Adityanarayanan Radhakrishnan, Daniel Beaglehole, Parthe Pandit, and Mikhail
+  Belkin.
+\newblock Mechanism for feature learning in neural networks and
+  backpropagation-free machine learning models.
+\newblock \emph{Science}, 383\penalty0 (6690):\penalty0 1461--1467, 2024.
+
+\bibitem[Schoenberg(1942)]{schoenberg1942positive}
+Isaac~J. Schoenberg.
+\newblock Positive definite functions on spheres.
+\newblock \emph{Duke Mathematical Journal}, 9\penalty0 (1):\penalty0 96--108,
+  1942.
+
+\bibitem[Sch{\"o}nemann(1966)]{schonemann1966generalized}
+Peter~H. Sch{\"o}nemann.
+\newblock A generalized solution of the orthogonal procrustes problem.
+\newblock \emph{Psychometrika}, 31\penalty0 (1):\penalty0 1--10, 1966.
+
+\bibitem[Shang et~al.(2016)Shang, Sohn, Almeida, and
+  Lee]{shang2016understanding}
+Wenling Shang, Kihyuk Sohn, Diogo Almeida, and Honglak Lee.
+\newblock Understanding and improving convolutional neural networks via
+  concatenated rectified linear units.
+\newblock In \emph{International Conference on Machine Learning (ICML)}, pages
+  2217--2225, 2016.
+
+\bibitem[Shankar et~al.(2020)Shankar, Fang, Guo, Fridovich-Keil, Ragan-Kelley,
+  Schmidt, and Recht]{shankar2020neural}
+Vaishaal Shankar, Alex Fang, Wenshuo Guo, Sara Fridovich-Keil, Jonathan
+  Ragan-Kelley, Ludwig Schmidt, and Benjamin Recht.
+\newblock Neural kernels without tangents.
+\newblock In \emph{International Conference on Machine Learning (ICML)}, pages
+  8614--8623, 2020.
+
+\bibitem[Thiry et~al.(2021)Thiry, Arbel, Belilovsky, and
+  Oyallon]{thiry2021unreasonable}
+Louis Thiry, Michael Arbel, Eugene Belilovsky, and Edouard Oyallon.
+\newblock The unreasonable effectiveness of patches in deep convolutional
+  kernel methods.
+\newblock In \emph{International Conference on Learning Representations
+  (ICLR)}, 2021.
+
+\bibitem[Tillet et~al.(2019)Tillet, Kung, and Cox]{tillet2019triton}
+Philippe Tillet, H.~T. Kung, and David Cox.
+\newblock Triton: An intermediate language and compiler for tiled neural
+  network computations.
+\newblock In \emph{Proceedings of the 3rd ACM SIGPLAN International Workshop on
+  Machine Learning and Programming Languages (MAPL)}, pages 10--19, 2019.
+
+\bibitem[Zhuang et~al.(2022)Zhuang, Weng, Wei, Xie, Toh, and
+  Lin]{zhuang2022acil}
+Huiping Zhuang, Zhenyu Weng, Hongxin Wei, Renchunzi Xie, Kar-Ann Toh, and
+  Zhiping Lin.
+\newblock {ACIL}: Analytic class-incremental learning with absolute
+  memorization and privacy protection.
+\newblock In \emph{Advances in Neural Information Processing Systems
+  (NeurIPS)}, volume~35, 2022.
+
+\end{thebibliography}

@@ -12,3 +12,5 @@ results/partial_*.json
 *.pt
 *.log
 .env
+paper/*.tar.gz
+paper/*.zip
