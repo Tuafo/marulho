@@ -1,16 +1,21 @@
 {
   "experiment": "imagenet1k_dual_and_4domain",
   "provenance": {
-    "status": "archived_pre_split",
-    "note": "Numerical measurements preserved verbatim from pre-refactor Colab runs prior to the marulho v0.1.0 package split; legacy experiment/key labels were normalized to marulho naming and dangling pre-split file paths removed. Re-run experiments/bench_*.py to record git_commit provenance."
+    "marulho_version": "0.1.0",
+    "git_commit": "21f03a7858f9a8ad7da311774f4ab29f0de91438",
+    "git_dirty": true,
+    "python_version": "3.13.16",
+    "torch_version": "2.14.1+cu130",
+    "cuda_version": "13.0",
+    "timestamp_utc": "2026-12-03T18:38:37Z"
   },
   "split": "test",
   "preset": "full",
   "gpu": "NVIDIA A100-SXM4-40GB",
-  "total_seconds": 7168.16,
+  "total_seconds": 4457.1,
   "reference_baselines": {
     "prior_a100_ablations": {
-      "source": "archived pre-split benchmark reference",
+      "source": "archived pre-split A100 reference",
       "speech35_1d_unsup": 0.8721,
       "speech35_2d_wide": 0.8992,
       "speech35_fused": 0.911,
@@ -63,33 +68,33 @@
     "max_reload_diff": 0.0001
   },
   "part1_speech35_unified_disc": {
-    "acc_1d_disc": 0.8889,
+    "acc_1d_disc": 0.8888,
     "info_1d": {
-      "train_seconds": 41.37,
+      "train_seconds": 27.89,
       "peak_vram_gb": 8.681,
-      "best_lam": 0.25,
+      "best_lam": 0.002,
       "betas": [
         24.0,
         24.0,
         24.0,
-        12.0,
+        24.0,
         24.0
       ],
       "stage_mode": "disc_svd"
     },
-    "acc_2d_disc": 0.8959,
+    "acc_2d_disc": 0.8995,
     "info_2d": {
-      "acc_2v": 0.8959,
+      "acc_2v": 0.8995,
       "acc_tta6": null,
-      "train_seconds": 60.33,
-      "total_seconds": 62.64,
-      "peak_vram_gb": 9.51,
+      "train_seconds": 62.87,
+      "total_seconds": 65.22,
+      "peak_vram_gb": 9.509,
       "betas": [
         12.0,
         12.0,
         12.0,
-        48.0,
         24.0,
+        48.0,
         48.0
       ],
       "stage_weights": [
@@ -100,12 +105,12 @@
         1.15,
         1.1
       ],
-      "best_lam": 0.05,
+      "best_lam": 0.002,
       "stage_mode": "disc_svd"
     },
-    "acc_fused_65_35": 0.9131,
-    "acc_fused_55_45": 0.9129,
-    "acc_fused": 0.9131
+    "acc_fused_65_35": 0.9149,
+    "acc_fused_55_45": 0.9163,
+    "acc_fused": 0.9149
   },
   "part2_cross_domain_showdown": {
     "marulho_progressive_48mb": {
@@ -115,20 +120,18 @@
       "primal_dim": 2816,
       "anchor_size": 256,
       "width_scale": 0.45,
-      "cil_acc": 0.7501,
-      "til_mean": 0.7428,
-      "til_forgetting": 0.0067,
+      "cil_acc": 0.7464,
+      "til_mean": 0.742,
+      "til_forgetting": 0.0076,
       "per_task_cil": {
-        "fashion": 0.8663,
-        "svhn": 0.7467,
-        "cifar10": 0.77,
-        "tiny20": 0.395
+        "fashion": 0.8647,
+        "svhn": 0.7452,
+        "cifar10": 0.755,
+        "tiny20": 0.388
       },
       "memory_report": {
         "labeled_replay_samples": 0,
         "labeled_replay_mb": 0.0,
-        "unlabeled_basis_samples": 0,
-        "unlabeled_basis_mb": 0.0,
         "unlabeled_anchor_samples": 256,
         "unlabeled_anchor_mb": 3.0,
         "random_proj_mb": 0.0,
@@ -139,7 +142,7 @@
         "total_state_mb": 47.373
       },
       "zero_hidden_replay": true,
-      "elapsed_s": 102.8
+      "elapsed_s": 101.5
     },
     "marulho_frozen_t0_46mb": {
       "mode": "frozen_t0",
@@ -148,20 +151,18 @@
       "primal_dim": 4352,
       "anchor_size": 0,
       "width_scale": 0.6,
-      "cil_acc": 0.7619,
-      "til_mean": 0.7334,
-      "til_forgetting": 0.0098,
+      "cil_acc": 0.761,
+      "til_mean": 0.7307,
+      "til_forgetting": 0.0083,
       "per_task_cil": {
-        "fashion": 0.8703,
-        "svhn": 0.7523,
-        "cifar10": 0.726,
-        "tiny20": 0.511
+        "fashion": 0.87,
+        "svhn": 0.754,
+        "cifar10": 0.727,
+        "tiny20": 0.496
       },
       "memory_report": {
         "labeled_replay_samples": 0,
         "labeled_replay_mb": 0.0,
-        "unlabeled_basis_samples": 0,
-        "unlabeled_basis_mb": 0.0,
         "unlabeled_anchor_samples": 0,
         "unlabeled_anchor_mb": 0.0,
         "random_proj_mb": 0.0,
@@ -172,21 +173,21 @@
         "total_state_mb": 46.265
       },
       "zero_hidden_replay": true,
-      "elapsed_s": 77.3
+      "elapsed_s": 76.9
     },
     "resnet18_task0_acil_analytic": {
       "method": "ResNet18_Task0_Backprop_plus_ACIL_Analytic",
       "primal_dim": 4352,
       "epochs_task0": 90,
-      "cil_acc": 0.4629,
-      "til_mean": 0.5293,
-      "cil_forgetting": 0.0427,
-      "til_forgetting": 0.0029,
+      "cil_acc": 0.5171,
+      "til_mean": 0.5148,
+      "cil_forgetting": 0.0462,
+      "til_forgetting": 0.0024,
       "per_task_cil_final": [
-        0.916,
-        0.3865,
-        0.316,
-        0.233
+        0.9173,
+        0.3593,
+        0.275,
+        0.19
       ],
       "memory_report": {
         "backbone_params_mb": 42.662,
@@ -195,10 +196,10 @@
         "total_state_mb": 88.125,
         "replay_samples": 0
       },
-      "seconds": 146.8
+      "seconds": 151.09
     },
-    "marulho_prog_minus_resnet_acil_cil": 0.2872,
-    "marulho_frozen_minus_resnet_acil_cil": 0.299,
+    "marulho_prog_minus_resnet_acil_cil": 0.2293,
+    "marulho_frozen_minus_resnet_acil_cil": 0.2439,
     "zero_hidden_replay_verified": true,
     "zero_agent_imports_verified": true
   },
@@ -225,37 +226,37 @@
           "c_in": 512.0,
           "q_pca": 16.0,
           "q_disc": 64.0,
-          "fit_s": 19.99
+          "fit_s": 19.57
         },
         {
           "stage": 2.0,
           "c_in": 896.0,
           "q_pca": 22.0,
           "q_disc": 90.0,
-          "fit_s": 20.72
+          "fit_s": 20.43
         },
         {
           "stage": 3.0,
           "c_in": 960.0,
           "q_pca": 22.0,
           "q_disc": 90.0,
-          "fit_s": 19.71
+          "fit_s": 19.5
         },
         {
           "stage": 4.0,
           "c_in": 576.0,
           "q_pca": 22.0,
           "q_disc": 90.0,
-          "fit_s": 18.69
+          "fit_s": 18.56
         }
       ],
-      "total_seconds": 99.03
+      "total_seconds": 98.7
     },
     "in1k_5pct_fit": {
       "n_stream_samples": 64058,
       "n_landmarks": 24576,
-      "best_lam": 0.005,
-      "val_acc": 0.216,
+      "best_lam": 0.02,
+      "val_acc": 0.21275,
       "betas": [
         4.0,
         4.0,
@@ -272,23 +273,23 @@
         1.15,
         1.1
       ],
-      "total_seconds": 228.37,
-      "stream_img_per_sec": 423.0
+      "total_seconds": 148.28,
+      "stream_img_per_sec": 730.8
     },
     "in1k_5pct_val": {
       "n_samples": 50000,
-      "eval_seconds": 119.82,
-      "img_per_sec": 417.3,
-      "top1": 0.2052,
-      "top5": 0.3879
+      "eval_seconds": 90.42,
+      "img_per_sec": 553.0,
+      "top1": 0.2022,
+      "top5": 0.3862
     },
-    "in1k_5pct_lam_val_gap": 0.0108,
-    "in1k_5pct_peak_vram_gb": 22.265,
+    "in1k_5pct_lam_val_gap": 0.0106,
+    "in1k_5pct_peak_vram_gb": 25.873,
     "branch_46_full_fit": {
       "n_stream_samples": 1272453,
       "n_landmarks": 24576,
       "best_lam": 0.0002,
-      "val_acc": 0.3045,
+      "val_acc": 0.303,
       "betas": [
         4.0,
         4.0,
@@ -305,18 +306,18 @@
         1.15,
         1.1
       ],
-      "total_seconds": 2859.19,
-      "stream_img_per_sec": 457.4
+      "total_seconds": 1594.57,
+      "stream_img_per_sec": 829.5
     },
     "branch_46_full_val": {
       "n_samples": 50000,
-      "eval_seconds": 118.12,
-      "img_per_sec": 423.3,
-      "top1": 0.2831,
-      "top5": 0.5198
+      "eval_seconds": 71.88,
+      "img_per_sec": 695.6,
+      "top1": 0.2813,
+      "top5": 0.5182
     },
-    "branch_46_lam_val_gap": 0.0214,
-    "branch_46_peak_vram_gb": 26.026,
+    "branch_46_lam_val_gap": 0.0217,
+    "branch_46_peak_vram_gb": 33.18,
     "branch_35_backbone": {
       "modality": "vision_2d",
       "stage_mode": "disc_svd",
@@ -331,42 +332,42 @@
           "c_in": 512.0,
           "q_pca": 16.0,
           "q_disc": 64.0,
-          "fit_s": 19.82
+          "fit_s": 19.28
         },
         {
           "stage": 2.0,
           "c_in": 896.0,
           "q_pca": 22.0,
           "q_disc": 90.0,
-          "fit_s": 20.5
+          "fit_s": 19.93
         },
         {
           "stage": 3.0,
           "c_in": 960.0,
           "q_pca": 22.0,
           "q_disc": 90.0,
-          "fit_s": 19.39
+          "fit_s": 19.13
         },
         {
           "stage": 4.0,
           "c_in": 576.0,
           "q_pca": 22.0,
           "q_disc": 90.0,
-          "fit_s": 18.28
+          "fit_s": 18.16
         }
       ],
-      "total_seconds": 97.81
+      "total_seconds": 96.83
     },
     "branch_35_full_fit": {
       "n_stream_samples": 1272453,
       "n_landmarks": 24576,
       "best_lam": 0.0002,
-      "val_acc": 0.299,
+      "val_acc": 0.293,
       "betas": [
         4.0,
         0.0,
-        4.0,
-        4.0,
+        0.0,
+        0.0,
         4.0,
         4.0
       ],
@@ -378,24 +379,24 @@
         1.15,
         1.1
       ],
-      "total_seconds": 2872.44,
-      "stream_img_per_sec": 455.1
+      "total_seconds": 1590.53,
+      "stream_img_per_sec": 831.6
     },
     "branch_35_full_val": {
       "n_samples": 50000,
-      "eval_seconds": 117.2,
-      "img_per_sec": 426.6,
-      "top1": 0.2771,
-      "top5": 0.5122
+      "eval_seconds": 70.0,
+      "img_per_sec": 714.3,
+      "top1": 0.2763,
+      "top5": 0.5126
     },
-    "branch_35_lam_val_gap": 0.0219,
-    "branch_35_peak_vram_gb": 22.264,
+    "branch_35_lam_val_gap": 0.0167,
+    "branch_35_peak_vram_gb": 25.84,
     "dual_full_val": {
       "n_samples": 50000,
-      "top1": 0.2855,
-      "top5": 0.5264
+      "top1": 0.2853,
+      "top5": 0.5253
     },
-    "peak_vram_gb": 26.026
+    "peak_vram_gb": 33.18
   },
   "reload_audit": {
     "speech35_1d_disc": {
@@ -411,7 +412,7 @@
   "max_reload_diff": 0.0,
   "gates": {
     "p1_speech35_1d_disc": true,
-    "p1_speech35_fused": false,
+    "p1_speech35_fused": true,
     "p2_cross_domain_marulho_cil": true,
     "p2_cross_domain_marulho_mb": true,
     "p2_cross_domain_gain_over_resnet_acil": true,
