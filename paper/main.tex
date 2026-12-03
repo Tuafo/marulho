@@ -209,7 +209,11 @@ Because both centered series have non-negative coefficients and finite endpoint 
 In finite-precision CUDA execution, \texttt{fp16} GEMM accumulation and the $\sqrt{1-|x|}\,P_3(|x|)$ approximation to $\arccos$ introduce $< 10^{-4}$ numerical perturbations, which are absorbed by the ridge term $\lambda K_{LL}$.
 
 \paragraph{Single-pass $O(NM)$ streaming solve.}
-The additive multi-stage kernel is $K(x, l) = \sum_{s=1}^S w_s\, k_{\text{mix}}(\langle z'^{(s)}(x), z'^{(s)}(l) \rangle)$. Drawing $M$ landmarks $L$ strictly from training rows ($M=16{,}384$ on CIFAR/STL-10; $M=24{,}576$ on ImageNet-1K), Nystr\"om ridge solves
+The additive multi-stage kernel is
+\begin{equation}
+  K(x, l) = \sum_{s=1}^S w_s\, k_{\text{mix}}\!\big(\langle z'^{(s)}(x),\, z'^{(s)}(l) \rangle\big).
+\end{equation}
+Drawing $M$ landmarks $L$ strictly from training rows ($M=16{,}384$ on CIFAR/STL-10; $M=24{,}576$ on ImageNet-1K), Nystr\"om ridge solves
 \begin{equation}
   \big(K_{NL}^\top K_{NL} + \lambda K_{LL}\big)\,\alpha = K_{NL}^\top (Y - \bar{y}),
   \qquad \hat{y}(x) = K(x, L)\,\alpha + \bar{y}.
@@ -240,7 +244,9 @@ Table~\ref{tab:accounting} maps every conceptual step to its code identifier, su
 \centering
 \caption{Component mapping, supervision accounting, and numerical precision in \texttt{marulho} v0.1.0.}
 \label{tab:accounting}
-\small
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\resizebox{\linewidth}{!}{%
 \begin{tabular}{llccl}
 \toprule
 \textbf{Conceptual Step} & \textbf{Code Identifier} & \textbf{Labels $y$?} & \textbf{Precision} & \textbf{Closed-Form Rule} \\
@@ -255,7 +261,8 @@ Low-rank AGOP warp & \texttt{PerStageAGOPMetric} & Yes & \texttt{fp32} / \texttt
 Streaming kernel head & \texttt{MarulhoMultiKernelHead} & Yes & \texttt{fp16} GEMM $\to$ \texttt{fp64} solve & Triton kernel + \texttt{fp64} Cholesky \\
 Continual primal head & \texttt{MarulhoContinualMachine} & Yes & \texttt{fp32} $G_{\text{triu}}$ $\to$ \texttt{fp64} solve & Seed-regen CReLU ridge \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}
 
 % ============================================================================
@@ -275,11 +282,11 @@ Four focused GPU kernels in \texttt{marulho/kernels.py} take single-pass ImageNe
 \label{sec:experiments}
 
 \paragraph{Provenance and statistical scope.}
-Our primary tables come from two full A100 runs:
-(i) \texttt{imagenet1k\_dual\_and\_4domain\_a100.json}, which records \texttt{git\_commit: 21f03a7} with \texttt{git\_dirty: true} (uncommitted changes / line-ending diff not recorded at runtime; \texttt{provenance()} now logs \texttt{git\_status\_short} for future runs; 20/20 tests passed on A100), and
-(ii) \texttt{paper1\_reviewer\_controls\_a100.json}, executed on the \texttt{marulho} v0.1.0 codebase before \texttt{provenance()} was wired into the experiment scripts, so its metadata block was attached post-hoc and lacks an automated commit hash.
-Three auxiliary pre-split logs (\texttt{vision\_ablations\_and\_acil\_a100.json}, \texttt{continual\_byte\_matched\_l4.json}, \texttt{imagenet1k\_single\_branch\_l4.json}) are cited only where explicitly labeled as archived.
-CIFAR-100 and CIFAR-10 locked evaluations report 3-seed mean $\pm$ std; STL-10, ImageNet-1K, Speech-35, and continual-learning settings are single-seed runs (Seed~0), so small single-seed differences should be interpreted cautiously. Throughout, we present single-branch 2-view rows alongside single-model baselines so dual-branch TTA-6 ensembles are never compared silently against single models.
+{\sloppy Our primary tables come from two full A100 runs:
+(i) \texttt{imagenet1k\_\allowbreak dual\_\allowbreak and\_\allowbreak 4domain\_\allowbreak a100.json}, which records \texttt{git\_commit: 21f03a7} with \texttt{git\_dirty: true} (uncommitted changes / line-ending diff not recorded at runtime; \texttt{provenance()} now logs \texttt{git\_status\_short} for future runs; 20/20 tests passed on A100), and
+(ii) \texttt{paper1\_\allowbreak reviewer\_\allowbreak controls\_\allowbreak a100.json}, executed on the \texttt{marulho} v0.1.0 codebase before \texttt{provenance()} was wired into the experiment scripts, so its metadata block was attached post-hoc and lacks an automated commit hash.
+Three auxiliary pre-split logs (\texttt{vision\_\allowbreak ablations\_\allowbreak and\_\allowbreak acil\_\allowbreak a100.json}, \texttt{continual\_\allowbreak byte\_\allowbreak matched\_\allowbreak l4.json}, \texttt{imagenet1k\_\allowbreak single\_\allowbreak branch\_\allowbreak l4.json}) are cited only where explicitly labeled as archived.
+CIFAR-100 and CIFAR-10 locked evaluations report 3-seed mean $\pm$ std; STL-10, ImageNet-1K, Speech-35, and continual-learning settings are single-seed runs (Seed~0), so small single-seed differences should be interpreted cautiously. Throughout, we present single-branch 2-view rows alongside single-model baselines so dual-branch TTA-6 ensembles are never compared silently against single models.\par}
 
 % ----------------------------------------------------------------------------
 \subsection{Matched-Head Controls: Isolating the Value of Depth}
@@ -335,8 +342,10 @@ Validation selected the simplest candidate---uniform stage weights with $\gamma=
 \centering
 \caption{Validation-locked evaluation (uniform stage weights, $\gamma=0.50, f_{\text{disc}}=0.75$) on 3-seed CIFAR-100/10 and single-seed untouched $96\times 96$ STL-10. Single-model 2-view rows are separated from Dual TTA-6 ensembles. Source: \texttt{paper1\_reviewer\_controls\_a100.json}.}
 \label{tab:vallocked}
-\small
-\begin{tabular}{llccc}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{llccl}
 \toprule
 \textbf{Dataset} & \textbf{Regime} & \textbf{Single (2v / TTA-6)} & \textbf{Dual (2v / TTA-6)} & \textbf{Published / Reference Comparators} \\
 \midrule
@@ -347,7 +356,8 @@ STL-10 ($96{\times}96$) & 5K labeled only & $75.51$ / $76.55$ & $78.93$ / $79.24
  & & & & WRN aug / +Cutout \citep{devries2017improved}: 85.79\% / 87.26\% \\
 STL-10 ($96{\times}96$) & 16K unlab + 5K & $78.12$ / $78.68$ & --- / $79.93$ & Coates--Ng 60.1\%; CKN 62.3\%; SoftHebb (100K+5K): 76.2\% \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}
 
 % ----------------------------------------------------------------------------
@@ -365,7 +375,7 @@ Applying the same pipeline to 1D audio ($27.9$~s) yields $88.88\%$, and to 2D lo
 \begin{figure}[t]
   \centering
   \includegraphics[width=0.98\linewidth]{figures/fig4_multidomain_scale.pdf}
-  \caption{\textbf{A100 scaling results from commit \texttt{21f03a7} across ImageNet-1K, Speech-35, and balanced 4-Domain CL.} \textbf{A:} Single-pass 1.27M ImageNet-1K surpasses SoftHebb without SGD, while trailing Thiry et al.'s whitened-patch+SGD classifier ($36.0\%$). \textbf{B:} Unified 1D+2D Speech Commands-35 reaches $91.49\%$ under the pre-set $65/35$ blend (vs.\ $94.9\%$ AudioResNet1D and $97.4\%$ MatchboxNet). \textbf{C:} Balanced 4-Domain CL (matched 4-view augmentation).}
+  \caption{\textbf{A100 scaling results from commit \texttt{21f03a7} across ImageNet-1K, Speech-35, and balanced 4-Domain CL.} \textbf{A:} Single-pass 1.27M ImageNet-1K surpasses SoftHebb without SGD, while trailing Thiry et al.'s whitened-patch+SGD classifier ($36.0\%$). \textbf{B:} Unified 1D+2D Speech Commands-35 reaches $91.49\%$ under the pre-set $65/35$ blend (vs.\ $94.9\%$ AudioResNet1D and $97.2\%$ MatchboxNet). \textbf{C:} Balanced 4-Domain CL (matched 4-view augmentation).}
   \label{fig:scale}
 \end{figure}
 
@@ -373,8 +383,10 @@ Applying the same pipeline to 1D audio ($27.9$~s) yields $88.88\%$, and to 2D lo
 \centering
 \caption{Official $224\times 224$ ImageNet-1K (50,000 val) and Speech Commands-35 (84.8K/11K) results (Seed~0, \texttt{git\_commit: 21f03a7}, \texttt{imagenet1k\_dual\_and\_4domain\_a100.json}).}
 \label{tab:in1k}
-\small
-\begin{tabular}{lccccc}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lccccl}
 \toprule
 \textbf{Dataset \& Method} & \textbf{Backprop / SGD} & \textbf{Data / Pass} & \textbf{Top-1 (\%)} & \textbf{Top-5 (\%)} & \textbf{Throughput / Notes} \\
 \midrule
@@ -384,7 +396,7 @@ Marulho Branch B $(3,5)$ (single) & None & 1.27M (1-pass) & 27.63 & 51.26 & $832
 Marulho Branch A $(4,6)$ (single) & None & 1.27M (1-pass) & 28.13 & 51.82 & $830$~img/s, 33.2~GB \\
 Marulho Dual $(4,6){+}(3,5)$ & None & 1.27M (1-pass) & 28.53 & 52.53 & $0.0$ reload drift \\
 SoftHebb \citep{journe2023hebbian} & Linear head SGD & 1.28M & 27.3 & --- & Hebbian + SGD head \\
-Thiry et al.\ \citep{thiry2021unreasonable} (T2a / T2b) & Linear / 1-hid SGD & 1.28M & 36.0 / 39.4 & 57.6 / 62.1 & $128{\times}128$ / $64{\times}64$ patches+SGD \\
+\citet{thiry2021unreasonable} (T2a / T2b) & Linear / 1-hid SGD & 1.28M & 36.0 / 39.4 & 57.6 / 62.1 & $128{\times}128$ / $64{\times}64$ patches+SGD \\
 AlexNet \citep{krizhevsky2012imagenet} & End-to-end SGD & 1.28M & $\sim$56.5 & $\sim$79.1 & Backprop reference \\
 ResNet-18 \citep{he2016deep} & End-to-end SGD & 1.28M & 69.76 & 89.08 & Backprop reference \\
 \midrule
@@ -393,7 +405,8 @@ Marulho 1D / 2D (single branches) & None & Full (1-pass) & 88.88 / 89.95 & --- &
 Marulho Unified 1D+2D (65/35) & None & Full (1-pass) & 91.49 & --- & Pre-set fusion weight \\
 AudioResNet1D / MatchboxNet \citep{majumdar2020matchboxnet} & End-to-end SGD & Full & 94.93 / 97.2 & --- & v2 35-class SGD refs \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}
 
 % ----------------------------------------------------------------------------
@@ -422,7 +435,9 @@ Three observations follow from Table~\ref{tab:cl}:
 \centering
 \caption{Continual learning across Split-CIFAR-100 ($B_{10}, B_{25}, B_{50}$) and both 4-Domain protocols (Seed~0, zero labeled replay; matched 4-view augmentation on all $B_{25}/B_{50}$/4-Domain runs). Sources: \texttt{paper1\_reviewer\_controls\_a100.json}, \texttt{imagenet1k\_dual\_and\_4domain\_a100.json}, and archived $B_{10}$ ResNet-18+ACIL from \texttt{vision\_ablations\_and\_acil\_a100.json}.}
 \label{tab:cl}
-\small
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\resizebox{\linewidth}{!}{%
 \begin{tabular}{llcccccc}
 \toprule
 \textbf{Setting} & \textbf{Method} & \textbf{State} & \textbf{Total CIL} & \textbf{Base $T_0$} & \textbf{New Tasks} & \textbf{TIL} & \textbf{TIL Forg} \\
@@ -444,7 +459,8 @@ $B_{50}$ (50+5$\times$10) & 90-ep Sup.\ ResNet-18+ACIL & 89.0 MB & 60.08 & 74.92
 \bottomrule
 \multicolumn{8}{l}{\footnotesize $^\ddagger$Archived 2-view flip-averaged ResNet-18+ACIL run (pre-dates matched 4-view augmentation used in $B_{25}$, $B_{50}$, and 4-Domain).}\\
 \multicolumn{8}{l}{\footnotesize $^\dagger$In-repo 100-epoch SimCLR baseline is under-trained relative to standard 800-epoch SSL schedules; reported for completeness.}
-\end{tabular}
+\end{tabular}%
+}
 \end{table}
 
 % ----------------------------------------------------------------------------
@@ -518,7 +534,9 @@ Removing backpropagation forces every representation layer to reduce to transpar
 \centering
 \caption{Default configuration across modalities in \texttt{marulho} v0.1.0.}
 \label{tab:hyperparams}
-\small
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\resizebox{\linewidth}{!}{%
 \begin{tabular}{llll}
 \toprule
 \textbf{Parameter} & \textbf{CIFAR / STL-10 (Locked)} & \textbf{ImageNet-1K (2D)} & \textbf{Speech-35 (1D / 2D)} \\
@@ -531,7 +549,8 @@ Kernel $(\gamma, \alpha_{\text{lap}})$ & $(0.50, 0.55)$ (val-locked) & $(0.45, 0
 Stage weights & Uniform (val-locked) & $(0.75, 1.0, 1.25, 1.35, 1.15, 1.1)$ & $(0.75, 1.0, 1.25, 1.35, 1.15, 1.1)$ \\
 Landmarks $M$ & $16{,}384$ & $24{,}576$ (JL-AGOP 128-dim) & $8{,}192$ (1D) / $12{,}288$ (2D) \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}
 
 \end{document}

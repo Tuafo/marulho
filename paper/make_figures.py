@@ -16,6 +16,9 @@ os.makedirs(FIG_DIR, exist_ok=True)
 plt.rcParams.update({
     "font.family": "serif",
     "font.serif": ["DejaVu Serif", "Times New Roman", "serif"],
+    "mathtext.fontset": "cm",
+    "pdf.fonttype": 42,
+    "ps.fonttype": 42,
     "font.size": 10,
     "axes.titlesize": 11,
     "axes.labelsize": 10,
