@@ -1,0 +1,550 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+\usepackage{natbib}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+
+\title{\textbf{Marulho: Learning Hierarchical Representations and Continual Classifiers Without Backpropagation}}
+
+\author{
+  Thiago Maceno Rocha Goulart \\
+  \texttt{https://github.com/Tuafo/marulho}
+}
+
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Most modern vision and audio models learn by pushing gradients backward through many layers with stochastic gradient descent (SGD). This paper asks a simple, concrete question: \emph{how far can we get if we refuse to differentiate through the network at all?} We present \textbf{Marulho}, a forward-only representation and classification system built entirely from closed-form linear algebra---local contrast normalization, patch-level ZCA whitening, spherical $k$-means, closed-form ridge channel projection, second-order spatial covariance, unsupervised hypersphere whitening, low-rank Average Gradient Outer Product (AGOP) metric warping, and single-pass Nystr\"om multi-kernel ridge regression. The same pipeline handles 2D images, 2D spectrograms, 1D audio sequences, and memory-bounded continual learning with zero backpropagation and zero pretrained weights.
+
+We write this paper as a step-by-step guide so that every equation can be built and verified from scratch, and we report both where the method succeeds and where end-to-end backprop still wins by a wide margin. On CIFAR-100 and CIFAR-10, matched-head controls show that Marulho's 5-stage hierarchy outperforms RanPAC-style random features by $+14.5$~pp ($64.02\%$ vs.\ $49.49\%$) and single-layer Coates--Ng ZCA by $+9.8$~pp ($64.02\%$ vs.\ $54.26\%$). Locking hyperparameters strictly on a held-out CIFAR-100 validation split selects simpler uniform stage weights ($\gamma=0.5$), yielding $65.46\% \pm 0.26\%$ on CIFAR-100 and $84.81\% \pm 0.16\%$ on CIFAR-10 across 3 seeds, and transferring on its first-ever run to untouched $96\times 96$ STL-10 at $79.24\%$ with 5K labeled images ($79.93\%$ with 16K unlabeled), surpassing a live 90-epoch ResNet-18 ($74.74\%$) and published SoftHebb ($76.2\%$). On a single A100 GPU, Marulho streams all 1.27M $224\times 224$ ImageNet-1K training images in one pass at $830$~img/s to reach $28.53\%$ Top-1 / $52.53\%$ Top-5 (surpassing SoftHebb's $27.3\%$ without any SGD readout, while still trailing ResNet-18's $69.76\%$), and fuses 1D+2D Speech Commands-35 to $91.49\%$--$91.63\%$. Finally, a Split-CIFAR-100 base-size sweep ($B_{10}\!\to\!B_{25}\!\to\!B_{50}$) maps the exact continual-learning trade-off: Marulho's frozen Task-0 spectral features ($48$~MB, zero replay) stay invariant at $50.4\%$--$50.5\%$ across base sizes, outperforming 90-epoch supervised ResNet-18+ACIL at $B_{10}$ ($+16.6$~pp), $B_{25}$ ($+3.3$~pp), and balanced 4-Domain transfer ($+24.4$~pp), while supervised ResNet-18+ACIL wins overall accuracy at $B_{50}$ ($60.08\%$ vs.\ $50.54\%$) from its base-class fit even as Marulho still transfers $+6.0$~pp better to unseen incremental classes.
+\end{abstract}
+
+% ============================================================================
+\section{Introduction: What Happens Without Gradients?}
+\label{sec:intro}
+
+Backpropagation and stochastic gradient descent (SGD) are the default engine of modern machine learning, and for good reason: when labeled data is abundant and compute budgets allow hundreds of epochs, end-to-end gradient descent learns remarkably strong features. Yet iterative gradient training comes with practical costs---hyperparameter sensitivity across learning-rate schedules, multi-epoch I/O over large datasets, and catastrophic forgetting when tasks arrive one after another.
+
+This paper explores the opposite extreme. Suppose we ban backpropagation, SGD, and pretrained weights completely. Every layer must be fitted in a single forward sweep using elementary closed-form operations: sample covariances, singular value decompositions (SVDs), spherical clustering, and ridge regression. How much of hierarchical visual and audio perception can such a system capture? Where does it actually help, and where does it hit a wall?
+
+Rather than presenting a black-box architecture with a long list of tricks, we build \textbf{Marulho}\footnote{\emph{Marulho} (Portuguese, pronounced \emph{mah-ROO-lyoo}): the continuous swell and roll of ocean waves---reflecting a forward-flowing pipeline without backward passes.} one piece at a time, explaining \emph{why} each step exists before writing its formula. The entire system fits in ten small PyTorch/Triton modules (Apache-2.0) and covers 2D vision, 1D/2D audio, and continual learning under one unified design.
+
+\paragraph{Summary of empirical findings (including limitations).}
+To keep expectations grounded from the start, our experiments on Colab A100 GPUs establish four clear conclusions:
+\begin{enumerate}
+  \item \textbf{Depth still matters without backpropagation.} Plugged into the exact same multi-kernel ridge head ($M=16{,}384$ landmarks), a 5-stage unsupervised Marulho hierarchy beats RanPAC-style random projections by $+12.3$~pp on CIFAR-100 ($61.79\%$ vs.\ $49.49\%$) and single-layer Coates--Ng ZCA by $+7.5$~pp ($61.79\%$ vs.\ $54.26\%$). Adding closed-form discriminative channel selection (\texttt{HybridDiscCh}) adds another $+2.2$~pp on 100-class CIFAR-100 ($64.02\%$) and $+0.2$~pp on 10-class CIFAR-10 ($83.24\%$).
+  \item \textbf{Generalization holds without test-set tuning.} Sweeping design choices strictly on a CIFAR-100 validation split ($45\text{K}/5\text{K}$) selects simpler uniform stage weights and $\gamma=0.5$. Locked and evaluated once across 3 seeds, Marulho reaches $65.46\% \pm 0.26\%$ on CIFAR-100 and $84.81\% \pm 0.16\%$ on CIFAR-10. Applied unchanged to untouched $96\times 96$ STL-10, it reaches $79.24\%$ using only the 5,000 labeled images ($79.93\%$ with 16K unlabeled images), outperforming both a live 90-epoch ResNet-18 ($74.74\%$) and published SoftHebb ($76.2\%$, which uses 100K unlabeled images plus an SGD linear head).
+  \item \textbf{Single-pass scaling to 1.27M images and 1D+2D audio.} Using matrix-free low-rank AGOP with a 128-dim Johnson--Lindenstrauss class sketch and custom Triton kernels, Marulho streams all 1,272,453 $224\times 224$ ImageNet-1K images in one forward pass at $830$~img/s on a single A100 to achieve $28.53\%$ Top-1 / $52.53\%$ Top-5 (surpassing SoftHebb's $27.3\%$ with zero SGD, though far below ResNet-18's $69.76\%$). The exact same 1D+2D code fuses Speech Commands-35 to $91.49\%$--$91.63\%$.
+  \item \textbf{Base-size invariance in continual learning---and its exact crossover.} Freezing an unsupervised Task-0 backbone and accumulating a packed $\text{fp32}$ primal Gram matrix ($<48$~MB, zero replay) keeps Split-CIFAR-100 accuracy flat at $50.35\%$--$50.54\%$ across base sizes $B_{10}$, $B_{25}$, and $B_{50}$. This beats 90-epoch supervised ResNet-18+ACIL at $B_{10}$ ($+16.6$~pp), $B_{25}$ ($+3.3$~pp), and balanced 4-Domain transfer ($76.10\%$ vs.\ $51.71\%$, matched 4-view augmentation), whereas supervised ResNet-18+ACIL wins decisively at $B_{50}$ ($60.08\%$ vs.\ $50.54\%$) because half the classes are supervised in Task~0, while Marulho still transfers $+6.0$~pp better to the 50 unseen incremental classes ($51.2\%$ vs.\ $45.2\%$).
+\end{enumerate}
+
+% ============================================================================
+\section{Building Marulho Step by Step}
+\label{sec:method}
+
+Think of Marulho as a five-stage assembly line (Figure~\ref{fig:pipeline}). Each stage solves one concrete statistical problem left behind by the previous stage. Everything runs strictly forward: we fit Stage~0, pass a subset of training data through it to fit Stage~1, and repeat until the final kernel ridge solve.
+
+\begin{figure}[t]
+\centering
+\small
+\fbox{\parbox{0.94\linewidth}{
+\centering
+\texttt{Input $x$ (2D Image / 2D Spectrogram / 1D Waveform)} \\[3pt]
+$\downarrow$ \\[2pt]
+\textbf{Step 1: Stem} (\texttt{ColorZCAPatchBank} / \texttt{TemporalZCAPatchBank}) \\
+{\footnotesize LCN $\to$ \texttt{fp64} Patch-ZCA $\to$ Spherical $s$-means++ $\to$ Folded Conv + CReLU} \\[3pt]
+$\downarrow$ \\[2pt]
+\textbf{Step 2: Stages 1--4} (\texttt{MarulhoStage}) \\
+{\footnotesize Channel Projection (PCA or \texttt{HybridDiscCh}) $\to$ Patch-ZCA $\to$ $s$-means++ $\to$ CReLU $\to$ Spatial/Temporal Pyramid} \\[3pt]
+$\downarrow$ \\[2pt]
+\textbf{Step 3: Second-Order \& Whitening} (\texttt{CovStage} + \texttt{StageSoftZCA}) \\
+{\footnotesize Signed-sqrt upper-triangle channel covariance $\oplus$ per-stage unsupervised hypersphere whitening} \\[3pt]
+$\downarrow$ \\[2pt]
+\textbf{Step 4: Metric Warping} (\texttt{PerStageAGOPMetric}) \\
+{\footnotesize Low-rank matrix-free AGOP $M = \mathbb{E}[J^\top J]$ (+ 128-dim JL sketch for $C>128$) $\to$ $z' = \text{L2Norm}(z + \beta U \Lambda^p U^\top z)$} \\[3pt]
+$\downarrow$ \\[2pt]
+\textbf{Step 5: Analytic Head} (\texttt{MarulhoMultiKernelHead} or \texttt{MarulhoContinualMachine}) \\
+{\footnotesize Single-pass $O(NM)$ centered Depth-2 Cho--Saul + Laplace RBF $\to$ \texttt{fp64} Cholesky ridge (or packed \texttt{fp32} continual Gram)}
+}}
+\caption{The complete Marulho forward pipeline. No gradient is ever backpropagated across stages.}
+\label{fig:pipeline}
+\end{figure}
+
+% ----------------------------------------------------------------------------
+\subsection{Step 1: Turning Raw Pixels (or Waveforms) Into Decorrelated Edges}
+\label{sec:stem}
+
+\paragraph{Why start with whitening?}
+Neighboring pixels in a natural image are strongly correlated: knowing one pixel almost predicts the next. If you cluster raw patches directly with $k$-means, almost every cluster center looks like a flat gray or colored square, wasting capacity on brightness instead of edges and textures \citep{coates2011analysis}.
+
+\paragraph{The four-line recipe.}
+Given a training set of 2D tensors $X \in \mathbb{R}^{N \times C \times H \times W}$ (or 1D sequences $X \in \mathbb{R}^{N \times C \times T}$), we sample $n_p$ random patches $p_i \in \mathbb{R}^{d}$ of size $P \times P$ (or length $P$ in 1D; for RGB vision we use two parallel stem scales, e.g.\ $4\times 4$ and $6\times 6$).
+\begin{enumerate}
+  \item \textbf{Local Contrast Normalization (LCN).} Subtract each patch's own mean and divide by its standard deviation so brightness and contrast changes disappear:
+  \begin{equation}
+    \tilde{p}_i = \frac{p_i - \bar{p}_i \mathbf{1}}{\sqrt{\operatorname{Var}(p_i) + \varepsilon_{\text{var}}}}, \qquad \varepsilon_{\text{var}} = 0.01.
+  \end{equation}
+  \item \textbf{Exact \texttt{fp64} Patch-ZCA Whitening.} Center the normalized patches in \texttt{fp64}, compute the symmetric covariance $\Sigma = \frac{1}{n_p} \tilde{P}_c^\top \tilde{P}_c = E \operatorname{diag}(\lambda) E^\top$, and form the ZCA matrix
+  \begin{equation}
+    W_{\text{ZCA}} = E \operatorname{diag}\!\big((\max(\lambda, 0) + \varepsilon_{\text{zca}})^{-1/2}\big) E^\top.
+  \end{equation}
+  ZCA flattens the variance along every spatial frequency while staying as close as possible to the original pixel coordinates. Computing $\Sigma$ in \texttt{fp64} (rather than \texttt{fp32}/TF32) protects the small-eigenvalue tail that $(\lambda + \varepsilon_{\text{zca}})^{-1/2}$ amplifies.
+  \item \textbf{Spherical $s$-means++.} Project each whitened patch onto the unit sphere $u_i = (\tilde{p}_i - \mu) W_{\text{ZCA}} / \|(\tilde{p}_i - \mu) W_{\text{ZCA}}\|_2$, and run 12--18 iterations of spherical $k$-means++ to learn $K$ unit-norm prototypes $D \in \mathbb{R}^{K \times d}$.
+  \item \textbf{Fold into one convolution + CReLU.} Because ZCA is linear, we fold whitening and prototype matching into a single effective convolution weight and bias:
+  \begin{equation}
+    W_{\text{eff}} = D W_{\text{ZCA}}^\top, \qquad b_{\text{eff}} = - W_{\text{eff}} \mu.
+  \end{equation}
+  At inference time, we never unfold patches explicitly. Using the identity $\langle W_{\text{eff}}, (x - \bar{x}\mathbf{1})/\sigma_x \rangle + b_{\text{eff}} = \frac{\langle W_{\text{eff}}, x \rangle - \bar{x}\sum W_{\text{eff}}}{\sigma_x} + b_{\text{eff}}$, we compute patch mean $\bar{x}$ and variance $\sigma_x^2$ via average pooling and run one standard \texttt{conv2d} (or \texttt{conv1d}). Finally, instead of throwing away negative responses with ReLU, we keep both polarities via Concatenated ReLU \citep{shang2016understanding}:
+  \begin{equation}
+    \operatorname{CReLU}_\alpha(z) = \big[\max(0,\, z - \alpha),\; \max(0,\, -z - \alpha)\big] \in \mathbb{R}^{2K}.
+  \end{equation}
+  Why? Because an edge template $w$ and its inverted negative $-w$ carry equal visual information; keeping both doubles orientation coverage for free. For 2D RGB images, we also concatenate a lightweight opponent-color pyramid from the raw image (no parameters) so color cues removed by patch LCN are preserved.
+\end{enumerate}
+
+% ----------------------------------------------------------------------------
+\subsection{Step 2: Stacking Deeper Stages Without Channel Explosion}
+\label{sec:stage}
+
+\paragraph{The problem with naive stacking.}
+After Stage~0, a feature map has $C_{\text{in}} \approx 256\text{--}512$ channels. If Stage~1 directly extracted $2\times 2$ patches across all channels, each patch would have $4 C_{\text{in}} \approx 2{,}048$ dimensions---too large for clean ZCA whitening on a few thousand images.
+
+\paragraph{Solution: compress channels first, then repeat the exact same patch operator.}
+Each deeper stage (\texttt{MarulhoStage}) first pools the previous stage spatially by $2\times 2$ (using a $0.5/0.5$ average+max blend) and projects its $C_{\text{in}}$ channels down to a compact subspace of $q_c$ channels ($q_c \in [64, 112]$) via an orthonormal matrix $Q \in \mathbb{R}^{C_{\text{in}} \times q_c}$. Marulho supports two closed-form ways to choose $Q$:
+
+\begin{itemize}
+  \item \textbf{Unsupervised Channel PCA (\texttt{fit\_unsupervised}):} Sample spatial locations across training feature maps, compute the \texttt{fp64} channel covariance, and take its top $q_c$ eigenvectors $U_{\text{pca}}$. Zero labels are used.
+  \item \textbf{Hybrid Discriminative Channels (\texttt{HybridDiscCh}, \texttt{fit\_discriminative\_hierarchy}):} Unsupervised PCA keeps directions with high variance, which can include background clutter. To retain both general structure and class-relevant channels without backprop, we pool each input feature map into a $2\times 2$ grid (producing $z \in \mathbb{R}^{4 C_{\text{in}}}$ per image), solve one closed-form \texttt{fp64} ridge regression against centered one-hot labels $Y \in \mathbb{R}^{N \times C}$:
+  \begin{equation}
+    W = \big(Z^\top Z + \lambda_c I\big)^{-1} Z^\top Y \in \mathbb{R}^{4 C_{\text{in}} \times C},
+  \end{equation}
+  reshape $W$ into $W_{\text{ch}} \in \mathbb{R}^{C_{\text{in}} \times 4C}$, and take its top $q_{\text{disc}} = \lfloor f_{\text{disc}}\, q_c \rfloor$ left singular vectors $U_{\text{disc}}$. We then merge $q_{\text{pca}} = q_c - q_{\text{disc}}$ unsupervised PCA directions with $U_{\text{disc}}$ via reduced QR decomposition:
+  \begin{equation}
+    Q_{\text{hyb}} = \operatorname{QR}\!\big([U_{\text{pca}, :q_{\text{pca}}},\; U_{\text{disc}}]\big) \in \mathbb{R}^{C_{\text{in}} \times q_c}.
+  \end{equation}
+  In one sentence: \emph{keep $25\%$ of channels for unsupervised variance and $75\%$ for the subspace that best predicts labels linearly, orthonormalized together.}
+\end{itemize}
+
+Once channels are projected to $q_c$ dimensions via a $1\times 1$ convolution, the stage runs the exact same \texttt{fp64} Patch-ZCA $\to$ spherical $s$-means++ $\to$ folded convolution + CReLU block over $2\times 2$ (2D) or length-3 (1D) super-patches, and pools the resulting map over a multi-scale spatial (or temporal) pyramid to emit a stage descriptor $z^{(s)}$.
+
+% ----------------------------------------------------------------------------
+\subsection{Step 3: Second-Order Covariance (\texttt{CovStage}) and Unsupervised \texttt{StageSoftZCA}}
+\label{sec:cov_whitening}
+
+Mean and max pooling record \emph{how much} each filter fired, but throw away \emph{which filters fired together}. Textures, materials, and spectral harmonics live in those co-occurrences. For each stage, we project spatial activations onto their top $d_{\text{cov}}$ channel principal components ($d_{\text{cov}} \le 24$, computed in \texttt{fp64}), form the per-image spatial covariance matrix $C_i \in \mathbb{R}^{d_{\text{cov}} \times d_{\text{cov}}}$, take its upper triangle, and apply signed square-root (Hellinger) normalization $\operatorname{sign}(c)\sqrt{|c|}$ before $L_2$-normalizing. Concatenating these across stages forms a dedicated second-order stage (\texttt{CovStage}).
+
+Next, because CReLU outputs are non-negative, raw stage descriptors $z^{(s)}$ cluster inside a narrow positive cone: two unrelated images often have cosine similarity $>0.8$. Before feeding descriptors to a kernel, we apply \textbf{unsupervised \texttt{StageSoftZCA}}:
+\begin{equation}
+  z_c = z - \mu_s, \qquad
+  z_w = z_c + \Big((z_c V_s) \odot \gamma_s\Big) V_s^\top, \qquad
+  z_{\text{out}} = \frac{z_w}{\|z_w\|_2},
+\end{equation}
+where $V_s \in \mathbb{R}^{D_s \times r}$ are the top-$r$ right singular vectors of centered training stage outputs (via randomized SVD \citep{halko2011finding}, using no labels), $\hat{\lambda}_j$ are their normalized eigenvalues, and
+\begin{equation}
+  \gamma_{s,j} = \frac{(\hat{\lambda}_j + \varepsilon)^{-p}}{(1 + \varepsilon)^{-p}} - 1, \qquad p = 0.25,\; \varepsilon = 0.05.
+\end{equation}
+Setting $p=0.25$ instead of $p=0.5$ gently dampens dominant modes without amplifying noisy directions. We quantize $V_s$ through \texttt{fp16} during fitting so checkpoints stored in \texttt{fp16} reload with exact $0.0$ drift.
+
+% ----------------------------------------------------------------------------
+\subsection{Step 4: Learning a Metric Without Backprop (Low-Rank AGOP + JL Sketching)}
+\label{sec:agop}
+
+Even after whitening, some directions inside stage $s$ matter far more for the task than others. \citet{radhakrishnan2024mechanism} showed that the feature-learning mechanism of neural networks is closely captured by the \textbf{Average Gradient Outer Product (AGOP)}: given a smooth predictor $f: \mathbb{R}^D \to \mathbb{R}^C$ with Jacobian $J(z) = \frac{\partial f(z)}{\partial z} \in \mathbb{R}^{C \times D}$, the positive semi-definite matrix
+\begin{equation}
+  M = \frac{1}{n} \sum_{i=1}^n J(z_i)^\top J(z_i) \in \mathbb{R}^{D \times D}
+\end{equation}
+points directly along the task-relevant subspace. Crucially, when $f$ is a kernel ridge regression model, $J(z_i)$ has a simple closed-form formula---no autograd needed.
+
+\paragraph{Two bottlenecks at scale---and two clean fixes.}
+First, when stage dimension $D \approx 8{,}000$--$16{,}000$, forming $M \in \mathbb{R}^{D \times D}$ explicitly costs gigabytes. Following randomized range finding \citep{halko2011finding}, \texttt{LowRankRFM} never materializes $M$: it multiplies $M$ implicitly by a Gaussian test matrix $\Omega \in \mathbb{R}^{D \times (r+16)}$ in $O(D r)$ memory to extract the top-$r$ eigenpairs $(U_s, \Lambda_s)$ directly. Second, when the number of classes is large ($C=1{,}000$ on ImageNet-1K), summing $C$ output gradients per sample is expensive. When $C > 128$, we multiply centered one-hot labels by a fixed orthonormal Johnson--Lindenstrauss sketch $Q_{\text{JL}} \in \mathbb{R}^{C \times 128}$ satisfying $\mathbb{E}[Q_{\text{JL}} Q_{\text{JL}}^\top] = \frac{128}{C} I_C$. By linearity of the kernel ridge Jacobian $J_{\text{sketch}}(z) = Q_{\text{JL}}^\top J(z)$,
+\begin{equation}
+  \mathbb{E}\big[J_{\text{sketch}}(z)^\top J_{\text{sketch}}(z)\big]
+  = J(z)^\top \mathbb{E}\big[Q_{\text{JL}} Q_{\text{JL}}^\top\big] J(z)
+  = \frac{128}{C} J(z)^\top J(z),
+\end{equation}
+which preserves the exact eigenspace of $M$ in expectation at $8\times$ lower cost.
+
+\paragraph{Residual power-weighted warp.}
+Rather than discarding directions outside the top-$r$ eigenvectors, we warp each stage on the unit sphere via a residual identity plus scaled AGOP projection:
+\begin{equation}
+  z'^{(s)} = \operatorname{L2Norm}\!\Big(z^{(s)} + \beta_s\, U_s \tilde{\Lambda}_s^p U_s^\top z^{(s)}\Big),
+  \qquad \tilde{\Lambda}_s = \frac{\Lambda_s}{\max(\Lambda_s)},
+\end{equation}
+where $\beta_s \ge 0$ is selected per stage from a small grid (e.g.\ $\{0, 2, 6, 12, 24\}$) on a held-out validation split. If AGOP does not help a stage, $\beta_s = 0$ leaves it untouched.
+
+% ----------------------------------------------------------------------------
+\subsection{Step 5: Single-Pass Streaming Multi-Kernel Ridge Regression}
+\label{sec:head}
+
+We combine all warped stages additively using a mixture of two complementary spherical kernels on unit vectors $x, l \in \mathbb{S}^{D-1}$ with cosine $c = \langle x, l \rangle$:
+\begin{align}
+  k_1(c) &= \frac{1}{\pi}\Big(\sqrt{1 - c^2} + c(\pi - \arccos c)\Big), \qquad
+  k_2(c) = k_1\!\big(k_1(c)\big), \\
+  \tilde{k}_2(c) &= \frac{k_2(c) - k_2(0)}{1 - k_2(0)}, \qquad
+  \tilde{k}_{\text{lap}}(c) = \frac{e^{-\gamma\sqrt{2 - 2c}} - e^{-\gamma\sqrt{2}}}{1 - e^{-\gamma\sqrt{2}}}, \\
+  k_{\text{mix}}(c) &= (1 - \alpha_{\text{lap}})\,\tilde{k}_2(c) + \alpha_{\text{lap}}\,\tilde{k}_{\text{lap}}(c),
+\end{align}
+where $k_2$ is the depth-2 Cho--Saul arc-cosine kernel \citep{cho2009kernel} (smooth, global dot-product similarity) and $k_{\text{lap}}$ is the exponential Laplace kernel (sharp, local similarity). Centering each component at $c=0$ prevents high-dimensional stages from adding a large constant DC offset; empirically we verified that the resulting landmark matrix $K_{LL}$ remains strictly positive definite across typical dimensions and $\gamma \in [0.45, 1.2]$ ($\lambda_{\min}(K_{LL}) \ge 0.19$). The full similarity between two inputs $x, l$ across $S$ stages is $K(x, l) = \sum_{s=1}^S w_s\, k_{\text{mix}}(\langle z'^{(s)}(x), z'^{(s)}(l) \rangle)$.
+
+\paragraph{Why this scales to 1.27 million images in one pass.}
+Exact kernel ridge regression requires $O(N^2)$ memory, which is impossible for $N = 1.27\times 10^6$. Instead, we draw $M$ training landmarks $L$ strictly from the training split ($M=16{,}384$ on CIFAR, $M=24{,}576$ on ImageNet-1K) and solve the Nystr\"om ridge problem:
+\begin{equation}
+  \big(K_{NL}^\top K_{NL} + \lambda K_{LL}\big)\,\alpha = K_{NL}^\top (Y - \bar{y}),
+  \qquad \hat{y}(x) = K(x, L)\,\alpha + \bar{y}.
+\end{equation}
+Notice the key identity:
+\begin{equation}
+  K_{NL}^\top K_{NL} = \sum_{b=1}^{B} K_{b}^\top K_{b} \in \mathbb{R}^{M \times M},
+  \qquad
+  K_{NL}^\top Y = \sum_{b=1}^{B} K_{b}^\top Y_{b} \in \mathbb{R}^{M \times C}.
+\end{equation}
+We never store $K_{NL} \in \mathbb{R}^{N \times M}$! We stream batches of images once from disk/Parquet shards, accumulate the $M\times M$ Gram matrix $K^\top K$ and $M\times C$ target projection $K^\top Y$ in place in \texttt{fp64}, tune $\lambda$ on a held-out validation split (disjoint Parquet shards on ImageNet-1K), and solve one \texttt{fp64} Cholesky linear system. Memory is $O(M^2)$, completely independent of $N$.
+
+% ----------------------------------------------------------------------------
+\subsection{Step 6: Continual Learning Without Replay (\texttt{MarulhoContinualMachine})}
+\label{sec:continual}
+
+Suppose tasks $\mathcal{T}_0, \mathcal{T}_1, \dots, \mathcal{T}_{T-1}$ arrive sequentially, each with its own disjoint set of classes, and we are not allowed to store labeled examples from past tasks.
+
+\paragraph{The \texttt{frozen\_t0} mechanism (and why low forgetting is built in).}
+Fit an unsupervised Marulho backbone $\phi_0$ on Task~0's images (no labels), map each stage through a fixed seed-regenerated random projection + CReLU expansion into a primal feature vector $\psi(x) \in \mathbb{R}^P$ ($P=4{,}352$), and maintain two running matrices:
+\begin{equation}
+  G \leftarrow G + \Psi_t^\top \Psi_t \in \mathbb{R}^{P \times P}, \qquad
+  B \leftarrow B + \Psi_t^\top Y_t \in \mathbb{R}^{P \times C}, \qquad
+  W = (G + \lambda I)^{-1} B.
+\end{equation}
+Because matrix addition is associative, solving $W$ after observing tasks $0, \dots, t$ sequentially gives the \emph{exact same linear predictor} as training jointly on all tasks at once. Near-zero forgetting here is not a surprise---it is built in by construction, using the same analytic ridge mechanism as ACIL \citep{zhuang2022acil} and RanPAC \citep{mcdonnell2023ranpac}. To stay under a $48$~MB state budget without storing raw samples, we store only the upper triangle of $G$ in \texttt{fp32} ($P(P+1)/2 \times 4\text{ bytes} = 37.8$~MB), regenerate random projections from integer seeds ($0$~MB stored), compress static backbone weights to \texttt{fp16} ($\approx 10$~MB), and upcast $G$ and $B$ to \texttt{fp64} for the final Cholesky solve.
+
+\paragraph{Can the backbone evolve? Subspace Orthogonal Procrustes.}
+We also implement an evolving mode, \texttt{progressive\_procrustes}, which updates stage bases on new tasks and aligns the old sufficient statistics to the new basis using rank-safe Subspace Orthogonal Procrustes \citep{schonemann1966generalized}: given old and new representations $(Z_{\text{old}}, Z_{\text{new}})$ on a bounded unlabeled \texttt{anchor\_buffer} ($256$--$512$ raw images, bytes counted in total state), we construct an orthonormal basis $Q \in \mathbb{R}^{D \times k}$ spanning $[Z_{\text{old}}^\top, Z_{\text{new}}^\top]$, solve the $k\times k$ orthogonal Procrustes rotation $R_k = V U^\top$ from the SVD of $(Z_{\text{old}} Q)^\top (Z_{\text{new}} Q)$, and apply $R = I + Q(R_k - I)Q^\top$ in $O(Dk)$ time. Because $R^\top R = I$, inner products and ridge statistics rotate cleanly without distorting unseen orthogonal directions. As we report honestly in Section~\ref{sec:exp_cl}, \texttt{frozen\_t0} is simpler, stores zero unlabeled anchors, and matches or beats \texttt{progressive\_procrustes} on our benchmarks.
+
+% ----------------------------------------------------------------------------
+\subsection{Supervision Accounting and Numerical Precision}
+\label{sec:accounting}
+
+To avoid any ambiguity about what uses labels and what precision each step uses, Table~\ref{tab:accounting} lists every component explicitly.
+
+\begin{table}[t]
+\centering
+\caption{Supervision and numerical precision accounting across Marulho components. No component uses backpropagation or pretrained weights.}
+\label{tab:accounting}
+\small
+\begin{tabular}{lccl}
+\toprule
+\textbf{Component} & \textbf{Uses Labels $y$?} & \textbf{Precision} & \textbf{Closed-Form Operation} \\
+\midrule
+Stem (\texttt{Color/TemporalZCAPatchBank}) & No & \texttt{fp64} cov $\to$ \texttt{fp16/32} conv & LCN + Patch-ZCA + $s$-means++ + CReLU \\
+\texttt{fit\_unsupervised()} stages & No & \texttt{fp64} cov $\to$ \texttt{fp16/32} conv & Channel PCA + Patch-ZCA + $s$-means++ \\
+\texttt{CovStage} \& \texttt{StageSoftZCA} & No & \texttt{fp64} cov / \texttt{fp16}-quantized $V_s$ & Hellinger spatial cov + soft SVD whitening \\
+\texttt{Continual(frozen\_t0)} backbone & No & \texttt{fp16} pruned inference weights & Unsupervised Task-0 hierarchy only \\
+\midrule
+\texttt{HybridDiscCh} (\texttt{fit\_discriminative}) & Yes & \texttt{fp64} ridge $\to$ \texttt{fp32} SVD/QR & $2\times 2$ pooled ridge $W$ $\to$ $\text{QR}([U_{\text{pca}}, U_{\text{disc}}])$ \\
+\texttt{PerStageAGOPMetric} (+ JL sketch) & Yes & \texttt{fp32} / \texttt{fp64} ridge solve & Matrix-free $O(Dr)$ $\mathbb{E}[J^\top J]$ + grid $\beta_s$ \\
+\texttt{MarulhoMultiKernelHead} & Yes & \texttt{fp16} GEMM $\to$ \texttt{fp64} Gram/solve & Triton multi-kernel + \texttt{fp64} Cholesky \\
+\texttt{Continual} analytic head & Yes & \texttt{fp32} packed $G_{\text{triu}}$ $\to$ \texttt{fp64} solve & Seed-regenerated CReLU primal ridge \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ============================================================================
+\section{Systems Engineering: Running Fast on One GPU}
+\label{sec:systems}
+
+Closed-form methods are often dismissed as slow because naïve PyTorch implementations materialize huge temporary matrices. Four focused GPU optimizations in \texttt{marulho/kernels.py} make single-pass ImageNet-1K practical on a single GPU ($830$~img/s on A100, $1.61\times$ faster end-to-end than our pre-refactor implementation):
+
+\begin{enumerate}
+  \item \textbf{Register-fused Triton multi-kernel GEMM (\texttt{fused\_gemm\_multikernel}).} A naïve kernel head computes $C = X L^\top \in \mathbb{R}^{B \times M}$ in GPU HBM, then reads and writes $C$ multiple times to evaluate Cho--Saul and Laplace. Our L2-swizzled Triton kernel \citep{tillet2019triton} fuses the \texttt{fp16} Tensor-Core matmul with the centered Cho--Saul + Laplace epilogue directly in registers, writing only the final kernel block to memory. On CUDA, Triton evaluates $\arccos$ via a degree-3 minimax polynomial (max error $<7\times 10^{-5}$ vs.\ exact \texttt{torch.acos} on CPU).
+  \item \textbf{Single-pass channel moments + LCN-CReLU (\texttt{fused\_channel\_moments}, \texttt{fused\_lcn\_crelu}).} Computing local mean and variance of a $224\times 224$ \texttt{fp16} activation map in standard PyTorch allocates a full \texttt{fp32} copy of the tensor. Fusing the channel mean and second-moment reduction in \texttt{fp32} registers eliminates that allocation, cutting $224\times 224$ encoding time by $1.39\times$.
+  \item \textbf{Upper-triangle symmetric \texttt{fp64} Gram and sparse one-hot $K^\top Y$.} Because $K_b^\top K_b$ is symmetric, \texttt{fast\_sym\_gram\_accum} updates only the upper-triangular tiles in place (cutting \texttt{fp64} FLOPs and HBM writes nearly in half) and mirrors once via \texttt{symmetrize\_triu\_}. For $K_b^\top Y_b$, \texttt{fast\_gram\_accum\_onehot} uses sparse \texttt{index\_add\_} instead of materializing a dense $B \times 1{,}000$ one-hot matrix.
+  \item \textbf{Background prefetching and GPU-streamed TTA-6.} \texttt{AsyncBatchPrefetcher} overlaps CPU Parquet/JPEG decoding with GPU encoding on a background thread ($1.58\times$ faster under simulated 30~ms/batch CPU decode), and streaming 6-view test-time augmentation directly on GPU speeds up TTA-6 by $5.15\times$ on an RTX~3060 ($1.91\text{ s}\!\to\!0.37\text{ s}$).
+\end{enumerate}
+
+% ============================================================================
+\section{Experiments: What Works and Where It Breaks}
+\label{sec:experiments}
+
+All primary results come from two full A100 runs executed directly on \texttt{marulho} v0.1.0: \texttt{paper1\_reviewer\_controls\_a100.json} (Section~\ref{sec:exp_matched}--\ref{sec:exp_vallocked} and \ref{sec:exp_cl}) and \texttt{imagenet1k\_dual\_and\_4domain\_a100.json} (\texttt{git\_commit: 21f03a7}, Section~\ref{sec:exp_scale} and 4-Domain CL, with all 20 unit/Triton tests passing on A100). Three auxiliary L4/ablation logs (\texttt{vision\_ablations\_and\_acil\_a100.json}, \texttt{continual\_byte\_matched\_l4.json}, \texttt{imagenet1k\_single\_branch\_l4.json}) are preserved verbatim from pre-split runs and clearly labeled as archived where cited.
+
+% ----------------------------------------------------------------------------
+\subsection{Does the Hierarchy Actually Matter? (Matched-Head Controls)}
+\label{sec:exp_matched}
+
+A skeptical reader should ask immediately: \emph{is Marulho's accuracy coming from the 5-stage feature hierarchy, or mostly from the strong multi-kernel ridge head?} To settle this cleanly, we plug two simpler closed-form feature extractors---RanPAC-style random CReLU projections \citep{mcdonnell2023ranpac} and single-layer Coates--Ng ZCA patches \citep{coates2011analysis}---into the \emph{exact same} \texttt{MarulhoMultiKernelHead} ($M=16{,}384$, landmarks restricted strictly to training rows), testing both isotropic and supervised AGOP metrics.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.98\linewidth]{figures/fig1_matched_head_ladder.pdf}
+  \caption{\textbf{Matched-head feature hierarchy ladder on CIFAR-100 and CIFAR-10.} Every bar uses the exact same \texttt{MarulhoMultiKernelHead} ($M=16{,}384$, leak-free training-only landmarks). Moving from single-layer Coates--Ng ZCA to 5-stage unsupervised Marulho yields the largest jump ($+7.53$~pp on CIFAR-100, $+2.82$~pp on CIFAR-10); closed-form \texttt{HybridDiscCh} adds $+2.23$~pp on 100-class CIFAR-100 and $+0.19$~pp on CIFAR-10.}
+  \label{fig:matched_head}
+\end{figure}
+
+Table~\ref{tab:matched_head} and Figure~\ref{fig:matched_head} give a clear answer:
+\begin{itemize}
+  \item \textbf{The 5-stage unsupervised hierarchy carries the main weight:} $+7.53$~pp over single-layer Coates--Ng ZCA and $+12.30$~pp over RanPAC+AGOP on CIFAR-100 ($61.79\%$ vs.\ $54.26\%$ and $49.49\%$), and $+2.82$~pp / $+7.93$~pp on CIFAR-10 ($83.05\%$ vs.\ $80.23\%$ and $75.12\%$).
+  \item \textbf{Closed-form discriminative channels (\texttt{HybridDiscCh}) help most when class cardinality is high:} $+2.23$~pp on 100-class CIFAR-100 ($61.79\%\!\to\!64.02\%$), versus a modest $+0.19$~pp on 10-class CIFAR-10 ($83.05\%\!\to\!83.24\%$).
+  \item Interestingly, supervised AGOP improves random features ($+2.79$~pp on CIFAR-100) and multi-stage features, but slightly \emph{hurts} single-layer Coates--Ng ($54.26\%\!\to\!52.48\%$), likely because single-layer patch descriptors already have low intrinsic rank.
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\caption{Matched-head closed-form baselines on CIFAR-100 and CIFAR-10 (50K/10K, Seed~0, A100, exact same \texttt{MarulhoMultiKernelHead}, $M=16{,}384$). Source: \texttt{paper1\_reviewer\_controls\_a100.json}.}
+\label{tab:matched_head}
+\small
+\begin{tabular}{llccc}
+\toprule
+\textbf{Feature Extractor} & \textbf{Head Metric} & \textbf{CIFAR-100 (\%)} & \textbf{CIFAR-10 (\%)} & \textbf{Time (s)} \\
+\midrule
+RanPAC-style Random CReLU & Isotropic & 46.70 & 74.51 & 29--35 \\
+RanPAC-style Random CReLU & + Supervised AGOP & 49.49 & 75.12 & 29--35 \\
+Single-Layer Coates--Ng ZCA & Isotropic & 54.26 & 80.23 & 27 \\
+Single-Layer Coates--Ng ZCA & + Supervised AGOP & 52.48 & 79.39 & 27 \\
+\midrule
+Marulho 5-Stage Unsupervised & + Supervised AGOP & 61.79 & 83.05 & 54--57 \\
+Marulho 5-Stage Discriminative (\texttt{HybridDiscCh}) & + Supervised AGOP & \textbf{64.02} & \textbf{83.24} & 67 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ----------------------------------------------------------------------------
+\subsection{Validation-Locked Protocol and Untouched $96\times 96$ STL-10}
+\label{sec:exp_vallocked}
+
+A second valid concern in iterative engineering is \emph{design overfitting}: if stage weights or kernel bandwidths are tweaked while watching CIFAR test accuracy, headline numbers can be optimistically biased. To test this directly, we ran a strict validation-locked protocol:
+\begin{enumerate}
+  \item Sweep $\{\text{stage weights},\, \gamma,\, f_{\text{disc}}\}$ exclusively on a CIFAR-100 validation split ($45\text{K}$ train / $5\text{K}$ val; test split untouched).
+  \item Lock the validation winner and run it \emph{once} across 3 seeds on CIFAR-100 and CIFAR-10 test sets.
+  \item Run that \emph{exact same locked configuration} on $96\times 96$ STL-10---a higher-resolution dataset never inspected during Marulho's design.
+\end{enumerate}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.98\linewidth]{figures/fig2_val_locked_stl10.pdf}
+  \caption{\textbf{Validation-locked design selection and first-ever transfer to untouched $96\times 96$ STL-10.} \textbf{A:} Sweeping strictly on CIFAR-100 validation ($45\text{K}/5\text{K}$) selects simpler uniform stage weights ($\gamma=0.50$) over our earlier hand-set deep-emphasis heuristic ($\gamma=0.45$). \textbf{B:} Applied unchanged to untouched $96\times 96$ STL-10, locked Marulho outperforms both a live 90-epoch ResNet-18 ($74.74\%$) and published SoftHebb ($76.2\%$), even using only the 5,000 labeled images.}
+  \label{fig:val_locked}
+\end{figure}
+
+The result was a pleasant surprise (Figure~\ref{fig:val_locked}, Table~\ref{tab:vallocked}). On the held-out CIFAR-100 validation split, the \emph{simplest} candidate---uniform stage weights with $\gamma=0.50, f_{\text{disc}}=0.75$ ($61.30\%$)---beat our earlier deep-emphasis heuristic ($61.00\%$). Locked and evaluated across 3 seeds on the test splits, this simpler configuration actually \emph{improved} over our earlier iterative numbers: $65.46\% \pm 0.26\%$ on CIFAR-100 and $84.81\% \pm 0.16\%$ on CIFAR-10. On untouched $96\times 96$ STL-10, using only the 5,000 labeled training images (zero unlabeled data, zero backprop), locked Marulho reaches $76.55\%$ (Single TTA-6) and $79.24\%$ (Dual TTA-6), beating both a live 90-epoch ResNet-18 trained from scratch on the same 5,000 images ($74.74\%$, 88~s) and published SoftHebb ($76.2\%$, trained on 100K unlabeled + 5K labeled images with an SGD linear head). Adding 16,000 unlabeled STL-10 images to fit the unsupervised ZCA/stage statistics pushes Marulho to $78.68\%$ (Single) and $79.93\%$ (Dual fused).
+
+\begin{table}[t]
+\centering
+\caption{Strictly validation-locked evaluation (\texttt{uniform} stage weights, $\gamma=0.50$, $f_{\text{disc}}=0.75$) on 3-seed CIFAR-100/10 and first-ever untouched $96\times 96$ STL-10. Source: \texttt{paper1\_reviewer\_controls\_a100.json}.}
+\label{tab:vallocked}
+\small
+\begin{tabular}{llccc}
+\toprule
+\textbf{Dataset} & \textbf{Regime} & \textbf{Single (2v / TTA-6)} & \textbf{Dual (2v / TTA-6)} & \textbf{Reference Comparators} \\
+\midrule
+CIFAR-100 (3-seed) & 50K/10K, 0 BP & $63.97{\pm}0.30$ / $64.25{\pm}0.41$ & $65.29{\pm}0.29$ / \textbf{65.46$\pm$0.26} & Scattering 56.8\%; ResNet-18 ${\sim}77.5\%$ \\
+CIFAR-10 (3-seed) & 50K/10K, 0 BP & $83.61{\pm}0.39$ / $84.14{\pm}0.28$ & $84.53{\pm}0.16$ / \textbf{84.81$\pm$0.16} & SoftHebb 80.3\%; Thiry'21 ${\sim}88.5\%$; CNTK ${\sim}89.8\%$ \\
+STL-10 ($96{\times}96$) & 5K labeled only & $75.51$ / $76.55$ & $78.93$ / \textbf{79.24} & Live 90-ep ResNet-18 (5K): 74.74\% \\
+STL-10 ($96{\times}96$) & 16K unlab + 5K & $78.12$ / $78.68$ & --- / \textbf{79.93} & SoftHebb (100K+5K, SGD head): 76.2\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ----------------------------------------------------------------------------
+\subsection{Scaling to ImageNet-1K (1.27M Images) and Unified 1D+2D Speech-35}
+\label{sec:exp_scale}
+
+Exact $O(N^2)$ kernel methods like Myrtle-10 CNTK \citep{shankar2020neural} achieve $\sim 90\%$ on CIFAR-10 but cannot scale to 1.27 million $224\times 224$ images. To test whether Marulho scales smoothly across both dataset size and modality, we ran \texttt{bench\_imagenet1k\_dual\_and\_4domain.py} on commit \texttt{21f03a7} (NVIDIA A100-40GB, 74.3~minutes total across all three parts, $0.0$ max checkpoint reload drift).
+
+\paragraph{ImageNet-1K (\texttt{ILSVRC/imagenet-1k}, $224\times 224$, 1,000 classes).}
+We hold out 2 of the 294 training Parquet shards exclusively for $\lambda$ selection, stream the remaining 292 shards ($1{,}272{,}453$ images) in a single forward pass with $M=24{,}576$ landmarks and 128-dim JL-sketched AGOP, and evaluate on all 50,000 official validation images (Table~\ref{tab:in1k}, Figure~\ref{fig:scale}A). Each branch streams at $830$~img/s ($\sim 26.5$~minutes per full 1.27M pass) and evaluates at $700$~img/s. Branch~A $(4,6)$ reaches $28.13\%$ Top-1 / $51.82\%$ Top-5; Branch~B $(3,5)$ reaches $27.63\%$ / $51.26\%$; their dual fusion reaches \textbf{$28.53\%$ Top-1 / $52.53\%$ Top-5} (with a clean $1.06$--$2.17$~pp gap between the 2 disjoint $\lambda$-selection shards and official validation). This exceeds SoftHebb ($27.3\%$ Top-1, which trains its linear readout with multi-epoch SGD) while using zero SGD anywhere---though it remains far below end-to-end backprop (AlexNet ${\sim}56.5\%$, ResNet-18 $69.76\%$).
+
+\paragraph{Speech Commands-35 ($84.8\text{K}$ train / $11\text{K}$ test, 35 classes).}
+Running the exact same Marulho pipeline on 1D audio features (\texttt{TemporalZCAPatchBank}, $27.9$~s) yields $88.88\%$, and on 2D log-mel spectrograms (\texttt{ColorZCAPatchBank}, $62.9$~s) yields $89.95\%$. Averaging their logits reaches \textbf{$91.49\%$ ($65/35$)} and \textbf{$91.63\%$ ($55/45$)}, matching and slightly exceeding the neuromorphic EdgeSpike SNN benchmark ($91.4\%$), while trailing an end-to-end SGD AudioResNet1D ($94.93\%$; Figure~\ref{fig:scale}B).
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.98\linewidth]{figures/fig4_multidomain_scale.pdf}
+  \caption{\textbf{Live \texttt{marulho} v0.1.0 (\texttt{21f03a7}) A100 scaling results across three domains.} \textbf{A:} Single-pass 1.27M ImageNet-1K Top-1 ($830$~img/s) surpasses SoftHebb without any SGD head. \textbf{B:} Unified 1D+2D Speech Commands-35 fusion reaches $91.63\%$ ($91$~s total). \textbf{C:} Balanced 4-Domain continual learning (matched 4-view augmentation) shows Marulho \texttt{frozen\_t0} ($46.3$~MB, $0$ replay) leading 90-epoch ResNet-18+ACIL ($88.1$~MB) by $+24.4$~pp.}
+  \label{fig:scale}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Official 224$\times$224 ImageNet-1K (50,000 val) and Speech Commands-35 (84.8K/11K) results from live A100 run (\texttt{git\_commit: 21f03a7}, \texttt{imagenet1k\_dual\_and\_4domain\_a100.json}).}
+\label{tab:in1k}
+\small
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Dataset \& Method} & \textbf{Backprop / SGD} & \textbf{Data / Pass} & \textbf{Top-1 (\%)} & \textbf{Top-5 (\%)} & \textbf{Throughput / Notes} \\
+\midrule
+\multicolumn{6}{l}{\emph{ImageNet-1K ($224\times 224$, 1,000 classes, 2 disjoint shards for $\lambda$)}} \\
+Marulho 5\% ($M{=}24{,}576$, JL-AGOP) & None & 64K (1-pass) & 20.22 & 38.62 & 148~s ($731$~img/s) \\
+Marulho Branch B $(3,5)$ & None & 1.27M (1-pass) & 27.63 & 51.26 & $832$~img/s, 25.8~GB \\
+Marulho Branch A $(4,6)$ & None & 1.27M (1-pass) & 28.13 & 51.82 & $830$~img/s, 33.2~GB \\
+Marulho Dual $(4,6){+}(3,5)$ & None & 1.27M (1-pass) & \textbf{28.53} & \textbf{52.53} & $0.0$ reload drift \\
+SoftHebb \citep{journe2023hebbian} & Linear head SGD & 1.28M & 27.3 & --- & Hebbian + SGD head \\
+AlexNet \citep{krizhevsky2012imagenet} & End-to-end SGD & 1.28M & $\sim$56.5 & $\sim$79.1 & Backprop reference \\
+ResNet-18 \citep{he2016deep} & End-to-end SGD & 1.28M & 69.76 & 89.08 & Backprop reference \\
+\midrule
+\multicolumn{6}{l}{\emph{Speech Commands-35 (84.8K train / 11K test, 35 classes)}} \\
+Marulho 1D / 2D Disc & None & Full (1-pass) & 88.88 / 89.95 & --- & 28~s / 63~s on A100 \\
+Marulho Unified 1D+2D Fused & None & Full (1-pass) & \textbf{91.49 / 91.63} & --- & 65/35 and 55/45 fusion \\
+EdgeSpike SNN / AudioResNet1D & SNN / SGD & Full & 91.4 / 94.93 & --- & Published / SGD ref \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ----------------------------------------------------------------------------
+\subsection{Continual Learning: Base-Size Invariance and the $B_{50}$ Crossover}
+\label{sec:exp_cl}
+
+Analytic continual learning methods like ACIL \citep{zhuang2022acil} freeze a backbone trained on Task~0 and update an analytic ridge head on subsequent tasks. If Task~0 is small (e.g.\ 10 classes, 5,000 images in $B_{10}$ Split-CIFAR-100), a supervised ResNet-18 trained from scratch on Task~0 naturally overfits those 10 classes and transfers poorly to Tasks~1--9. Comparing only at $B_{10}$ would therefore flatter an unsupervised backbone.
+
+To map the true boundary honestly, we sweep base-task size across $B_{10}$ (10+9$\times$10), $B_{25}$ (25+5$\times$15), and $B_{50}$ (50+5$\times$10) on Split-CIFAR-100, comparing Marulho \texttt{frozen\_t0} ($48.0$~MB, 0 replay, 0 anchors) against two Task-0 backprop+ACIL comparators using matched 4-view augmentation: 90-epoch supervised ResNet-18+ACIL ($89.0$~MB) and 100-epoch self-supervised SimCLR ResNet-18+ACIL ($48.7$~MB compact / $196.6$~MB full).
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.98\linewidth]{figures/fig3_continual_crossover.pdf}
+  \caption{\textbf{Continual learning base-task size crossover on Split-CIFAR-100 (0 labeled replay, matched 4-view augmentation).} \textbf{A:} Marulho's unsupervised spectral backbone is invariant to base-task size ($50.35\%$--$50.54\%$ CIL across $B_{10}, B_{25}, B_{50}$), outperforming supervised ResNet-18+ACIL at $B_{10}$ and $B_{25}$, while supervised ResNet-18+ACIL wins overall CIL at $B_{50}$. \textbf{B:} Decomposing $B_{50}$ explains why: ResNet-18 dominates the 50 supervised base classes ($74.9\%$ vs.\ $49.9\%$), whereas Marulho still transfers $+6.0$~pp better to the 50 unseen incremental classes ($51.2\%$ vs.\ $45.2\%$).}
+  \label{fig:crossover}
+\end{figure}
+
+Figure~\ref{fig:crossover} and Table~\ref{tab:cl} reveal two clean lessons:
+\begin{enumerate}
+  \item \textbf{Base-size invariance vs.\ supervised crossover.} Marulho's accuracy does not depend on how many classes appear in Task~0: it holds steady at $50.50\%$ ($B_{10}$), $50.35\%$ ($B_{25}$), and $50.54\%$ ($B_{50}$). Supervised ResNet-18+ACIL rises steeply from $33.91\%$ ($B_{10}$) to $47.05\%$ ($B_{25}$) to \textbf{$60.08\%$ ($B_{50}$)}, overtaking Marulho once half the classes are labeled in Task~0. Yet breaking $B_{50}$ apart shows that ResNet-18's advantage comes entirely from base Task~0 ($74.92\%$ vs.\ $49.86\%$); on the 50 \emph{unseen} incremental classes (Tasks~1--5), Marulho still transfers $+5.98$~pp higher ($51.22\%$ vs.\ $45.24\%$).
+  \item \textbf{Cross-domain transfer.} When Task~0 comes from a completely different domain (Fashion-MNIST $\to$ SVHN $\to$ CIFAR-10 $\to$ Tiny-ImageNet-20, balanced $5\text{K}/1\text{K}$ per domain, live \texttt{21f03a7} run), supervised ResNet-18+ACIL fits Fashion-MNIST at $91.7\%$ but collapses on later domains ($35.9\%$ SVHN, $27.5\%$ CIFAR-10, $19.0\%$ Tiny-20; $51.71\%$ overall even with matched 4-view augmentation). Marulho \texttt{frozen\_t0} achieves \textbf{$76.10\%$} at $46.3$~MB ($87.0\%$ Fashion, $75.4\%$ SVHN, $72.7\%$ CIFAR-10, $49.6\%$ Tiny-20)---beating ResNet-18+ACIL by $+24.39$~pp and also surpassing byte-matched DER++-512 ($62.54\%$, $48.8$~MB) and DER++-2000 ($70.71\%$, $66.5$~MB).
+\end{enumerate}
+
+\begin{table}[t]
+\centering
+\caption{Analytic continual learning across Split-CIFAR-100 ($B_{10}, B_{25}, B_{50}$) and balanced 4-Domain transfer (zero labeled replay, matched 4-view augmentation on all $B_{25}/B_{50}$/SimCLR/4-Domain runs). Sources: \texttt{paper1\_reviewer\_controls\_a100.json}, \texttt{imagenet1k\_dual\_and\_4domain\_a100.json}, and archived $B_{10}$ ResNet-18+ACIL from \texttt{vision\_ablations\_and\_acil\_a100.json}.}
+\label{tab:cl}
+\small
+\begin{tabular}{llcccccc}
+\toprule
+\textbf{Setting} & \textbf{Method} & \textbf{State} & \textbf{Total CIL} & \textbf{Base $T_0$} & \textbf{New Tasks} & \textbf{TIL} & \textbf{TIL Forg} \\
+\midrule
+$B_{10}$ (10+9$\times$10) & Marulho \texttt{frozen\_t0} (0 BP) & 48.0 MB & \textbf{50.50} & 49.60 & \textbf{50.60} & 78.78 & 0.0119 \\
+$B_{10}$ (10+9$\times$10) & 90-ep Sup.\ ResNet-18+ACIL & 89.0 MB & 33.91 & 62.80 & 30.70 & 69.05 & 0.0094 \\
+$B_{10}$ (10+9$\times$10) & 100-ep SimCLR ResNet-18+ACIL & 48.7 MB & 27.38 & 29.40 & 27.16 & 60.88 & 0.0027 \\
+\midrule
+$B_{25}$ (25+5$\times$15) & Marulho \texttt{frozen\_t0} (0 BP) & 48.0 MB & \textbf{50.35} & 50.68 & \textbf{50.24} & 73.11 & 0.0097 \\
+$B_{25}$ (25+5$\times$15) & 90-ep Sup.\ ResNet-18+ACIL & 89.0 MB & 47.05 & 75.04 & 37.72 & 75.18 & 0.0027 \\
+$B_{25}$ (25+5$\times$15) & 100-ep SimCLR ResNet-18+ACIL & 48.7 MB & 28.95 & 31.92 & 27.96 & 54.83 & 0.0018 \\
+\midrule
+$B_{50}$ (50+5$\times$10) & Marulho \texttt{frozen\_t0} (0 BP) & 48.0 MB & 50.54 & 49.86 & \textbf{51.22} & 75.08 & 0.0084 \\
+$B_{50}$ (50+5$\times$10) & 90-ep Sup.\ ResNet-18+ACIL & 89.0 MB & \textbf{60.08} & \textbf{74.92} & 45.24 & \textbf{82.36} & 0.0039 \\
+$B_{50}$ (50+5$\times$10) & 100-ep SimCLR ResNet-18+ACIL & 48.7 MB & 28.22 & 29.32 & 27.12 & 56.48 & 0.0038 \\
+\midrule
+4-Domain (5K/1K) & Marulho \texttt{frozen\_t0} (0 BP) & 46.3 MB & \textbf{76.10} & 87.00 & \textbf{65.90} & 73.07 & 0.0083 \\
+4-Domain (5K/1K) & Marulho \texttt{progressive\_proc.} & 47.4 MB & 74.64 & 86.47 & 62.94 & 74.20 & 0.0076 \\
+4-Domain (5K/1K) & 90-ep Sup.\ ResNet-18+ACIL & 88.1 MB & 51.71 & 91.73 & 27.48 & 51.48 & 0.0024 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ----------------------------------------------------------------------------
+\subsection{Component Ablation and Low-Data Summary}
+\label{sec:exp_ablation}
+
+From the archived controlled CIFAR-100 ablation (\texttt{vision\_ablations\_and\_acil\_a100.json}, Seed~0, $M=16{,}384$), each addition contributes incrementally on top of the unsupervised 5-stage ZCA stack:
+\[
+  \underbrace{61.00\%}_{\text{Unsup 5-stage}}
+  \xrightarrow{+\text{RichPyr+Cov+SoftZCA}} 61.83\%
+  \xrightarrow{+\text{HybridDiscCh}} 63.20\%
+  \xrightarrow{+\text{Wide TTA-6}} 63.57\%
+  \xrightarrow{\text{Dual (locked)}} \mathbf{65.46\% \pm 0.26\%}.
+\]
+In the archived 5\% low-data logs (\texttt{continual\_byte\_matched\_l4.json}), Marulho reaches $38.72\%$ on 5\% CIFAR-100 ($n=2{,}500$, $0.87$~s head), $54.67\% \pm 0.73\%$ on 5\% $224\times 224$ ImageNet-20, $26.72\%$ on 5\% ImageNet-100, and $80.12\% \pm 0.37\%$ on 5\% Speech-35. While these easily exceed unregularized from-scratch deep nets ($19.8\%$ ResNet-18 / $13.9\%$ ViT-Tiny on 5\% CIFAR-100), we emphasize in Section~\ref{sec:limits} that stronger low-data kernel and scattering baselines remain to be evaluated directly.
+
+% ============================================================================
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Patch-whitening and convolutional kernel methods.}
+Marulho builds directly on the single-layer ZCA + spherical $k$-means recipe of \citet{coates2011analysis}, the hierarchical wavelet scattering literature \citep{bruna2013invariant,oyallon2017scaling}, and convolutional patch-kernel methods \citep{thiry2021unreasonable,shankar2020neural}. On CIFAR-10, exact $O(N^2)$ Myrtle-10 CNTK \citep{shankar2020neural} (${\sim}89.8\%$) and specialized whitened-patch kernels \citep{thiry2021unreasonable} (${\sim}88.5\%$) achieve higher accuracy than Marulho ($84.81\%$). Marulho trades those ${\sim}4$--$5$~pp on $32\times 32$ CIFAR-10 for linear-in-$N$ single-pass streaming ($O(NM)$) that scales directly to 1.27M $224\times 224$ ImageNet-1K images and unifies 1D/2D audio and continual learning in one codebase.
+
+\paragraph{Backpropagation-free neural learning and AGOP.}
+SoftHebb \citep{journe2023hebbian} learns unsupervised Hebbian convolutional layers and trains a multi-epoch SGD linear classifier on top, achieving $80.3\%$ on CIFAR-10, $76.2\%$ on STL-10, and $27.3\%$ on ImageNet-1K. Forward-Forward \citep{hinton2022forward} replaces backprop with local layerwise goodness objectives on small vision benchmarks. Marulho requires no SGD even in its classifier head and exceeds SoftHebb on CIFAR-10 ($84.81\%$), STL-10 ($79.24\%$--$79.93\%$), and ImageNet-1K ($28.53\%$). Our metric-warping head adapts the Recursive Feature Machine / AGOP framework of \citet{radhakrishnan2024mechanism} to high-dimensional multi-stage features via matrix-free $O(Dr)$ range finding and Johnson--Lindenstrauss class sketching.
+
+\paragraph{Analytic continual learning.}
+ACIL \citep{zhuang2022acil}, RanPAC \citep{mcdonnell2023ranpac}, and FeTrIL \citep{petit2023fetril} eliminate catastrophic forgetting by freezing a base feature extractor and updating a closed-form linear classifier. Published $B_{50}$ Split-CIFAR-100 results reach ${\sim}58.2\%$ (FeTrIL ResNet-18) to ${\sim}63.4\%$ (ACIL ResNet-32, $p=8{,}192$), consistent with our live $B_{50}$ ResNet-18+ACIL comparator ($60.08\%$). Our contribution in continual learning is not the analytic ridge identity itself, but demonstrating that a zero-backprop unsupervised spectral backbone provides base-size-invariant transfer when Task~0 is small or drawn from a different domain, while explicitly mapping the $B_{50}$ crossover where supervised backbones take over.
+
+% ============================================================================
+\section{Limitations, Negative Results, and Open Questions}
+\label{sec:limits}
+
+A useful research paper should be just as clear about what failed as about what worked:
+
+\begin{itemize}
+  \item \textbf{Large gap to deep backprop on large labeled datasets.} On ImageNet-1K, Marulho ($28.53\%$ Top-1) trails AlexNet (${\sim}56.5\%$) and ResNet-18 ($69.76\%$) by over $40$~pp; on CIFAR-100 it trails tuned ResNet-18 by ${\sim}12$~pp. End-to-end gradient descent still learns far better deep compositional features when hundreds of thousands of labels are available.
+  \item \textbf{Missed stretch targets.} Our benchmark runner logs pre-set stretch targets; on ImageNet-1K, Dual $(4,6)+(3,5)$ passed 11 of 13 checks (including Speech-35 fusion and all reload/leakage checks) but missed our stretch targets of $29.5\%$ Top-1 and $53.0\%$ Top-5 ($28.53\%$ / $52.53\%$).
+  \item \textbf{Evolving Procrustes vs.\ frozen Task~0.} Although Subspace Orthogonal Procrustes rotates ridge statistics without breaking inner products, \texttt{progressive\_procrustes} ($74.64\%$ on 4-Domain, $256$ unlabeled anchors) did not outperform the simpler \texttt{frozen\_t0} ($76.10\%$, $0$ anchors). Finding a backprop-free way to genuinely improve features across continual tasks without hurting transfer remains open.
+  \item \textbf{In-repo baselines and minor internal validation overlap.} Our 90-epoch ResNet-18, 100-epoch SimCLR, DER++, and 5\% from-scratch deep baselines were trained in-repo rather than taken from heavily tuned external recipes; in particular, 100-epoch SimCLR on 5K--25K images is under-trained relative to 800-epoch SSL schedules, and stronger low-data scattering/CNTK baselines remain to be compared directly on 5\% splits. In discriminative mode (\texttt{fit\_discriminative\_hierarchy}), \texttt{HybridDiscCh} samples labels across $X_{\text{tr}}$ before the head carves its 10\% internal validation split out of $X_{\text{tr}}$ (zero test leakage; ImageNet-1K uses disjoint shards).
+  \item \textbf{Provenance scope.} The two primary A100 logs covering all headline tables in this paper ran directly on \texttt{marulho} v0.1.0; three auxiliary L4/ablation logs in the repository are preserved verbatim from pre-split runs.
+\end{itemize}
+
+% ============================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+Refusing to use backpropagation forces every layer of a model to be explicit, inspectable, and mathematically elementary. Stacking five closed-form linear-algebra operations---exact \texttt{fp64} Patch-ZCA, spherical clustering with CReLU, hybrid ridge/PCA channel projection, Hellinger spatial covariance with soft hypersphere whitening, and matrix-free JL-sketched AGOP inside a single-pass multi-kernel ridge solver---scales cleanly to 1.27M ImageNet-1K images, 1D+2D audio, and untouched $96\times 96$ STL-10 on a single GPU. It does not replace deep backprop on large supervised datasets, nor does it beat a supervised $B_{50}$ backbone on its own base classes. Instead, it offers a fast, predictable, zero-SGD baseline whose unsupervised representations generalize out of the box to small-data, high-resolution, and cross-domain continual regimes. Code, tests, and full JSON logs are available under Apache-2.0 at \url{https://github.com/Tuafo/marulho}.
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+% ============================================================================
+\appendix
+\section{Algorithm Summary and Default Configuration}
+\label{sec:appendix}
+
+\begin{algorithm}[h]
+\caption{Marulho Forward Fitting and Single-Pass Streaming Nystr\"om Solve}
+\label{alg:marulho}
+\begin{algorithmic}[1]
+\REQUIRE Training stream $\{(x_i, y_i)\}_{i=1}^N$, calibration subset $(X_{\text{cal}}, y_{\text{cal}})$, held-out validation $(X_{\text{val}}, y_{\text{val}})$, landmarks $M$.
+\STATE \textbf{Step 1 (Stem):} Sample patches from $X_{\text{cal}}$ $\to$ LCN $\to$ \texttt{fp64} ZCA $\to$ spherical $s$-means++ $\to$ fold $(W_{\text{eff}}, b_{\text{eff}})$.
+\FOR{stage $s = 1, \dots, S_{\text{deep}}$}
+  \STATE Encode $X_{\text{cal}}$ through stages $0 \dots s-1$ and pool by $2\times 2$ (or $2$ in 1D).
+  \STATE Fit channel projection $Q^{(s)}$ via unsupervised PCA (\texttt{fit\_unsupervised}) or \texttt{HybridDiscCh} $\text{QR}([U_{\text{pca}}, U_{\text{disc}}])$.
+  \STATE Project channels, extract super-patches $\to$ LCN $\to$ \texttt{fp64} Patch-ZCA $\to$ spherical $s$-means++ $\to$ fold $(W_{\text{eff}}^{(s)}, b_{\text{eff}}^{(s)})$.
+  \STATE Fit channel covariance projection $(P_{\text{cov}}^{(s)}, \mu_{\text{cov}}^{(s)})$ in \texttt{fp64} for \texttt{CovStage}.
+\ENDFOR
+\STATE \textbf{Step 3 (\texttt{StageSoftZCA}):} Fit per-stage unsupervised randomized SVD whitening $(V_s, \gamma_s, \mu_s)$ on $X_{\text{cal}}$.
+\STATE \textbf{Step 4 (AGOP):} On $X_{\text{cal}}$, compute matrix-free $O(Dr)$ top-$r$ eigenpairs $(U_s, \Lambda_s)$ of $\mathbb{E}[J^\top J]$ (with 128-dim JL sketch $Q_{\text{JL}}$ if $C > 128$); select $\beta_s$ per stage on validation.
+\STATE \textbf{Step 5 (Single-Pass Stream):} Sample $M$ warped landmarks $L$ strictly from training rows; compute $K_{LL} \in \mathbb{R}^{M \times M}$. Initialize $G = 0 \in \mathbb{R}^{M \times M}$ (\texttt{fp64}), $B = 0 \in \mathbb{R}^{M \times C}$ (\texttt{fp64}).
+\FOR{batch $(X_b, y_b)$ in single pass over training stream}
+  \STATE Encode and warp $X_b$; evaluate $K_b = K(X_b, L)$ via fused Triton multi-kernel.
+  \STATE Update $G \mathrel{+}= K_b^\top K_b$ (upper-triangular \texttt{fp64}) and $B \mathrel{+}= K_b^\top Y_b$ (sparse one-hot \texttt{index\_add\_}).
+\ENDFOR
+\STATE Mirror $G$, select $\lambda^*$ on $(X_{\text{val}}, y_{\text{val}})$, and solve $(G + \lambda^* K_{LL})\alpha = B - K_{\text{sum}} \bar{y}^\top$ in \texttt{fp64} Cholesky.
+\end{algorithmic}
+\end{algorithm}
+
+\begin{table}[h]
+\centering
+\caption{Key default configuration parameters across modalities (all values correspond directly to \texttt{marulho} v0.1.0).}
+\label{tab:hyperparams}
+\small
+\begin{tabular}{llll}
+\toprule
+\textbf{Parameter} & \textbf{CIFAR / STL-10 (2D)} & \textbf{ImageNet-1K (2D)} & \textbf{Speech-35 (1D / 2D)} \\
+\midrule
+Stem patch sizes / stride & $(4,6)$ + $(3,5)$ / stride 1 & $(4,6)$ + $(3,5)$ / stride 2 & $(5,9)$ / stride 1 (1D); $(4,6)$ (2D) \\
+Deep stages / $q_c$ & 4 stages / $(64, 96, 96, 96)$ & 4 stages / $(80, 112, 112, 112)$ & 3 stages (1D); 4 stages (2D) \\
+\texttt{HybridDiscCh} $f_{\text{disc}}$ & $0.75$ (val-locked) & $0.80$ & $0.75$ \\
+\texttt{StageSoftZCA} $(p, \varepsilon, r)$ & $(0.25, 0.05, 512)$ & $(0.25, 0.05, 512)$ & $(0.25, 0.05, 512)$ \\
+Kernel $(\gamma, \alpha_{\text{lap}})$ & $(0.50, 0.55)$ (val-locked) & $(0.45, 0.55)$ & $(0.45, 0.55)$ \\
+Stage weights & Uniform (val-locked) & $(0.75, 1.0, 1.25, 1.35, 1.15, 1.1)$ & $(0.75, 1.0, 1.25, 1.35, 1.15, 1.1)$ \\
+Landmarks $M$ & $16{,}384$ & $24{,}576$ (JL-AGOP 128-dim) & $8{,}192$ (1D) / $12{,}288$ (2D) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\end{document}
